@@ -1,0 +1,47 @@
+import re
+
+from django import forms
+
+MAX_LENGTH = 160
+UNICODE_MAX_LENGTH = 70  # one SMS holds only 70 chars once any non-GSM char (emoji, etc.) is present
+PH_MOBILE = re.compile(r"^(\+639|09)[0-9]{9}$")  # [0-9], not \d: \d also matches non-ASCII digits
+# shortcut: extension chars (^{}[]~|€\) really count as 2 in GSM; upgrade if exact segment counting matters.
+GSM_CHARS = set(
+    "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
+    "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà^{}\\[~]|€"
+)
+
+
+class SmsForm(forms.Form):
+    recipient = forms.CharField(
+        label="Recipient phone number",
+        max_length=20,
+        error_messages={"required": "Please enter the recipient's phone number."},
+        widget=forms.TextInput(attrs={"placeholder": "09171234567 or +639171234567"}),
+    )
+    message = forms.CharField(
+        max_length=MAX_LENGTH,
+        error_messages={
+            "required": "Message cannot be empty.",
+            "max_length": f"Message must be at most {MAX_LENGTH} characters.",
+        },
+        widget=forms.Textarea(attrs={"rows": 4, "maxlength": MAX_LENGTH}),
+    )
+
+    def clean_recipient(self):
+        number = re.sub(r"[\s-]", "", self.cleaned_data["recipient"])
+        if not PH_MOBILE.match(number):
+            raise forms.ValidationError(
+                "Invalid phone number. Use a PH mobile number like 09171234567 or +639171234567."
+            )
+        return "+63" + number[-10:]  # normalize to international format
+
+    def clean_message(self):
+        message = self.cleaned_data["message"].strip()
+        if not message:
+            raise forms.ValidationError("Message cannot be empty.")
+        if len(message) > UNICODE_MAX_LENGTH and not set(message) <= GSM_CHARS:
+            raise forms.ValidationError(
+                f"Messages with emoji or special characters must be at most {UNICODE_MAX_LENGTH} characters."
+            )
+        return message

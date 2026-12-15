@@ -1,0 +1,30 @@
+{% extends "sms_app/base.html" %}
+{% block title %}Send SMS{% endblock %}
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h1 class="h4 mb-3">Send an SMS</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.name == "message" %}
+            <div class="form-text"><span id="char-count">0</span> / {{ max_length }} characters</div>
+          {% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Send SMS</button>
+    </form>
+  </div>
+</div>
+<script>
+  // Bootstrap styling + live character counter
+  document.querySelectorAll("form input, form textarea").forEach(el => el.classList.add("form-control"));
+  const box = document.getElementById("id_message"), count = document.getElementById("char-count");
+  const update = () => count.textContent = box.value.length;
+  box.addEventListener("input", update); update();
+</script>
+{% endblock %}
