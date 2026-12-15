@@ -58,6 +58,23 @@ class SendSmsTests(TestCase):
     def test_provider_rejection(self, _):
         self.assertContains(self.post(VALID), "rejected the message")
 
+    @patch("sms_app.views.send_sms", return_value={})
+    def test_local_format_with_spaces_accepted(self, mock_send):
+        for number in ["917 123 4567", "9171234567", "+63 917 123 4567", "639171234567"]:
+            self.post({**VALID, "recipient": number})
+            mock_send.assert_called_with("+639171234567", "Hello from Django")
+
+    @patch("sms_app.views.send_sms")
+    def test_must_start_with_9_and_have_10_digits(self, mock_send):
+        for bad in ["817 123 4567", "917 123 456", "917 123 45678", "abc"]:
+            self.assertContains(self.post({**VALID, "recipient": bad}), "Invalid phone number")
+        mock_send.assert_not_called()
+
+    def test_form_shows_plus63_prefix(self):
+        response = self.client.get("/")
+        self.assertContains(response, '<span class="input-group-text">+63</span>', html=True)
+        self.assertContains(response, 'inputmode="numeric"')
+
     @patch("sms_app.views.send_sms")
     def test_non_ascii_digits_rejected(self, mock_send):
         self.assertContains(self.post({**VALID, "recipient": "09١٢٣٤٥٦٧٨٩"}), "Invalid phone number")
@@ -77,6 +94,27 @@ class SendSmsTests(TestCase):
     def test_non_json_success_body_does_not_crash(self, mock_open):
         mock_open.return_value.__enter__.return_value.read.return_value = b"OK"
         self.assertContains(self.post(VALID), "submitted to the SMS provider")
+
+    @patch("sms_app.views.send_sms", return_value={})
+    def test_sql_injection_in_message_is_stored_as_plain_text(self, mock_send):
+        payload = "hi'); DROP TABLE sms_app_smsmessage; --"
+        self.post({**VALID, "message": payload})
+        self.assertEqual(SmsMessage.objects.get().message, payload)  # saved literally, table still exists
+        self.post({**VALID, "message": "' OR '1'='1"})
+        self.assertEqual(SmsMessage.objects.count(), 2)
+
+    @patch("sms_app.views.send_sms")
+    def test_sql_injection_in_phone_is_rejected(self, mock_send):
+        self.assertContains(self.post({**VALID, "recipient": "9171234567' OR '1'='1"}), "Invalid phone number")
+        mock_send.assert_not_called()
+        self.assertEqual(SmsMessage.objects.count(), 0)
+
+    @patch("sms_app.views.send_sms", return_value={})
+    def test_html_in_message_is_escaped_in_history(self, mock_send):
+        self.post({**VALID, "message": "<script>alert(1)</script>"})
+        response = self.client.get("/history/")
+        self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertContains(response, "&lt;script&gt;")
 
     @patch("sms_app.views.send_sms", side_effect=SmsError("boom"))
     def test_history_shows_attempts(self, _):

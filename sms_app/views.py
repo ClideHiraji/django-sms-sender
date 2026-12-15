@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.shortcuts import redirect, render
 
-from .forms import MAX_LENGTH, SmsForm
+from .forms import GSM_CHARS, MAX_LENGTH, UNICODE_MAX_LENGTH, SmsForm
 from .models import SmsMessage
 from .sms_provider import SmsError, send_sms
 
@@ -24,7 +24,15 @@ def send_sms_view(request):
                 "Delivery depends on the provider and network.",
             )
             return redirect("send_sms")  # Post/Redirect/Get: refreshing won't resend
-    return render(request, "sms_app/send.html", {"form": form, "max_length": MAX_LENGTH})
+    return render(
+        request,
+        "sms_app/send.html",
+        {
+            "form": form,
+            # Same limits as the server-side form, so the live browser checks match exactly
+            "limits": {"max": MAX_LENGTH, "unicodeMax": UNICODE_MAX_LENGTH, "gsm": "".join(sorted(GSM_CHARS))},
+        },
+    )
 
 
 def history_view(request):

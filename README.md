@@ -17,7 +17,9 @@ This project was completed individually, so one member handled every role.
 ## Main features
 
 - SMS form: recipient number, message, Send SMS button (CSRF-protected)
-- Validation: required fields, PH mobile format (`09XXXXXXXXX` / `+639XXXXXXXXX`), 160-character limit (70 with emoji/special characters)
+- Phone input: fixed `+63` prefix, numbers only, auto-formats as you type to `9XX XXX XXXX` (a pasted `09…` or `+639…` number is converted automatically)
+- Validation: required fields, 10 digits starting with 9, 160-character limit (70 with emoji/special characters)
+- Instant feedback: errors appear under each field while typing (letters typed, wrong first digit, too short, empty or too-long message), and the form won't submit until they're fixed. The server re-checks everything, so validation still holds if JavaScript is off.
 - Error handling: missing/wrong credentials, unknown device, network errors, provider rejections
 - **Additional features:** live character counter, sending history page (`/history/`), admin view
 - Status is reported as *"Submitted to provider"*, never "Delivered", because an accepted API request does not confirm delivery
@@ -101,7 +103,8 @@ python manage.py test sms_app
 | Valid phone number and message | Submitted to provider, success message, no "delivered" claim | Pass |
 | Empty phone number | Rejected with validation message | Pass |
 | Empty message | Rejected with validation message | Pass |
-| Invalid phone number (incl. non-ASCII digits) | Validation error | Pass |
+| Invalid phone number (wrong first digit, too short/long, letters, non-ASCII digits) | Validation error | Pass |
+| Number typed as `917 123 4567` or pasted as `+63…` / `09…` | Accepted and sent as `+639171234567` | Pass |
 | Emoji message over 70 characters | Validation error | Pass |
 | Provider returns non-JSON success body | Still shows "submitted", no crash | Pass |
 | Missing credentials | "Not configured" failure message | Pass |
@@ -109,6 +112,9 @@ python manage.py test sms_app
 | Network error | "Could not reach the SMS provider" | Pass |
 | Provider rejection | "Rejected the message" | Pass |
 | History page | Shows previous attempts | Pass |
+| SQL injection in message (`'); DROP TABLE …; --`) | Saved as plain text, table intact | Pass |
+| SQL injection in phone number | Rejected by validation | Pass |
+| HTML/script in message | Shown escaped in history, not executed | Pass |
 
 _Manual test with a real authorized recipient: (fill in date, number used (masked), result)._
 
@@ -117,6 +123,8 @@ _Manual test with a real authorized recipient: (fill in date, number used (maske
 - Credentials live only in `.env` / environment variables; `.env.example` holds placeholders.
 - Error messages never include the API key.
 - Django CSRF protection is on for the form.
+- SQL injection: all database access goes through the Django ORM, which sends user input as query parameters, never as part of the SQL text. There is no raw SQL in the project. The phone number is also restricted to digits by validation.
+- XSS: Django templates escape all output, so HTML or scripts typed into a message are shown as plain text in the history page.
 - The admin panel path is read from `DJANGO_ADMIN_URL` in `.env`, so it isn't the guessable `/admin/` and isn't visible in the repo. It still requires a superuser login.
 - Only send to numbers that agreed to receive test messages.
 

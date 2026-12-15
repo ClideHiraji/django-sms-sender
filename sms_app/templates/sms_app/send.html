@@ -4,27 +4,114 @@
 <div class="card shadow-sm">
   <div class="card-body">
     <h1 class="h4 mb-3">Send an SMS</h1>
-    <form method="post" novalidate>
+    <form method="post" novalidate id="sms-form">
       {% csrf_token %}
-      {% for field in form %}
-        <div class="mb-3">
-          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {{ field }}
-          {% if field.name == "message" %}
-            <div class="form-text"><span id="char-count">0</span> / {{ max_length }} characters</div>
-          {% endif %}
-          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.recipient.id_for_label }}">{{ form.recipient.label }}</label>
+        <div class="input-group has-validation">
+          <span class="input-group-text">+63</span>
+          {{ form.recipient }}
+          <div class="invalid-feedback" id="recipient-error" aria-live="polite">{{ form.recipient.errors|join:" " }}</div>
         </div>
-      {% endfor %}
+        <div class="form-text">Philippine mobile number, 10 digits starting with 9.</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>
+        {{ form.message }}
+        <div class="invalid-feedback" id="message-error" aria-live="polite">{{ form.message.errors|join:" " }}</div>
+        <div class="form-text"><span id="char-count">0</span> / <span id="char-max">{{ limits.max }}</span> characters<span id="char-note"></span></div>
+      </div>
+
       <button type="submit" class="btn btn-primary">Send SMS</button>
     </form>
   </div>
 </div>
+{{ limits|json_script:"sms-limits" }}
 <script>
-  // Bootstrap styling + live character counter
-  document.querySelectorAll("form input, form textarea").forEach(el => el.classList.add("form-control"));
-  const box = document.getElementById("id_message"), count = document.getElementById("char-count");
-  const update = () => count.textContent = box.value.length;
-  box.addEventListener("input", update); update();
+  const limits = JSON.parse(document.getElementById("sms-limits").textContent);
+  const gsm = new Set(limits.gsm);
+  const phone = document.getElementById("id_recipient");
+  const box = document.getElementById("id_message");
+  const touched = new Set();
+
+  function show(input, errorId, error) {
+    input.classList.toggle("is-invalid", Boolean(error));
+    input.setAttribute("aria-invalid", Boolean(error));
+    input.setAttribute("aria-describedby", errorId);
+    document.getElementById(errorId).textContent = error;
+  }
+
+  // Keep only digits; drop a pasted +63 / 63 / 0 prefix; cap at the 10 digits after +63.
+  function phoneDigits(raw) {
+    let d = raw.replace(/[^0-9]/g, "");
+    if (raw.trim().startsWith("+63") || (d.startsWith("63") && d.length > 10)) d = d.slice(2);
+    if (d.startsWith("0")) d = d.slice(1);
+    return d.slice(0, 10);
+  }
+
+  function phoneError(d, hadLetters) {
+    if (hadLetters) return "Only numbers are allowed.";
+    if (!d) return "Please enter the recipient's phone number.";
+    if (d[0] !== "9") return "Mobile number must start with 9, like 917 123 4567.";
+    if (d.length < 10) return `Number is too short: ${d.length} of 10 digits.`;
+    return "";
+  }
+
+  function messageState(text) {
+    const chars = [...text.trim()];  // count characters the way the server does (emoji = 1)
+    const unicode = chars.some(c => !gsm.has(c));
+    const max = unicode ? limits.unicodeMax : limits.max;
+    let error = "";
+    if (!chars.length) error = "Message cannot be empty.";
+    else if (chars.length > max) error = unicode
+      ? `Messages with emoji or special characters must be at most ${max} characters (now ${chars.length}).`
+      : `Message must be at most ${max} characters (now ${chars.length}).`;
+    return { count: chars.length, max, unicode, error };
+  }
+
+  function checkPhone() {
+    const raw = phone.value;
+    const hadLetters = /[^0-9\s+]/.test(raw);
+    const d = phoneDigits(raw);
+    phone.value = [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(" ");
+    const error = phoneError(d, hadLetters);
+    if (touched.has(phone)) show(phone, "recipient-error", error);
+    return hadLetters ? phoneError(d, false) : error;  // letters were stripped, so don't block submit for them
+  }
+
+  function checkMessage() {
+    const s = messageState(box.value);
+    document.getElementById("char-count").textContent = s.count;
+    document.getElementById("char-max").textContent = s.max;
+    document.getElementById("char-note").textContent = s.unicode ? " (emoji/special characters: 70 max)" : "";
+    if (touched.has(box)) show(box, "message-error", s.error);
+    return s.error;
+  }
+
+  phone.addEventListener("input", () => { touched.add(phone); checkPhone(); });
+  phone.addEventListener("blur", () => { touched.add(phone); checkPhone(); });
+  box.addEventListener("input", () => { touched.add(box); checkMessage(); });
+  box.addEventListener("blur", () => { touched.add(box); checkMessage(); });
+
+  document.getElementById("sms-form").addEventListener("submit", e => {
+    touched.add(phone); touched.add(box);
+    const errors = [checkPhone(), checkMessage()];
+    if (errors.some(Boolean)) {
+      e.preventDefault();
+      (errors[0] ? phone : box).focus();
+    }
+  });
+
+  // Show server-side errors (e.g. after a failed submit) with the same styling.
+  for (const [input, id] of [[phone, "recipient-error"], [box, "message-error"]]) {
+    if (document.getElementById(id).textContent.trim()) {
+      input.classList.add("is-invalid");
+      input.setAttribute("aria-describedby", id);
+    }
+  }
+  if (phone.value) checkPhone();
+  checkMessage();
 </script>
 {% endblock %}
