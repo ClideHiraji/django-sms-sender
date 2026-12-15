@@ -12,7 +12,7 @@ This project was completed individually, so one member handled every role.
 
 | Member | Responsibility |
 |---|---|
-| _Your Name_ | Django project setup, views, URLs, application logic; user interface, forms, validation, user feedback; SMS provider integration, testing, documentation, demo |
+| King Clide Jagape | Django project setup, views, URLs, application logic; user interface, forms, validation, user feedback; SMS provider integration, testing, documentation, demo |
 
 ## Main features
 
