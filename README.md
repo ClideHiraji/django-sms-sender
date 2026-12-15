@@ -38,15 +38,17 @@ The TextBee API is called with Python's built-in `urllib`, so no extra HTTP libr
 ## Setup
 
 ```bash
-git clone <your-repo-url>
-cd sms_project
+git clone https://github.com/ClideHiraji/django-sms-sender.git
+cd django-sms-sender
 python -m venv venv
 venv\Scripts\activate          # Windows
 # source venv/bin/activate     # macOS/Linux
 pip install -r requirements.txt
 copy .env.example .env         # Windows  (cp .env.example .env on macOS/Linux)
-python manage.py migrate
+python manage.py migrate       # creates the database tables (run once, and again after model changes)
 ```
+
+Then fill in `.env` (see **Configuring TextBee** below) and start the app (see **Running the application**).
 
 ## Configuring TextBee
 
@@ -60,14 +62,31 @@ TEXTBEE_API_KEY=...
 TEXTBEE_DEVICE_ID=...
 ```
 
-## Running
+## Running the application
+
+Every time you want to start the app, open a terminal in the project folder and run:
 
 ```bash
+venv\Scripts\activate          # Windows
+# source venv/bin/activate     # macOS/Linux
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ to send, http://127.0.0.1:8000/history/ for history.
-Optional: `python manage.py createsuperuser` and visit `/<DJANGO_ADMIN_URL>` (set in `.env`; defaults to `/admin/` if unset).
+Then open in your browser:
+
+| Page | URL |
+|---|---|
+| Send SMS | http://127.0.0.1:8000/ |
+| Sending history | http://127.0.0.1:8000/history/ |
+| Admin panel | `http://127.0.0.1:8000/<DJANGO_ADMIN_URL>` (value from `.env`; `/admin/` if unset) |
+
+To stop the server, press **Ctrl+C** in the terminal.
+
+Before sending, make sure the TextBee Android phone is on, online, has load, and the TextBee app is running.
+
+To use the admin panel, create an account once with `python manage.py createsuperuser`.
+
+If you see "You have unapplied migration(s)" or "no such table", stop the server and run `python manage.py migrate`.
 
 ## Testing
 
