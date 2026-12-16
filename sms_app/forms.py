@@ -22,8 +22,9 @@ class SmsForm(forms.Form):
         },
         widget=forms.TextInput(
             attrs={
-                "class": "form-control",
+                "class": "input",
                 "placeholder": "9XX XXX XXXX",
+                "aria-describedby": "recipient-hint recipient-error",
                 "inputmode": "numeric",
                 "autocomplete": "tel-national",
                 # no maxlength: it would cut a pasted "+639171234567" before JS can strip the +63
@@ -36,7 +37,15 @@ class SmsForm(forms.Form):
             "required": "Message cannot be empty.",
             "max_length": f"Message must be at most {MAX_LENGTH} characters.",
         },
-        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": MAX_LENGTH}),
+        widget=forms.Textarea(
+            attrs={
+                "class": "input",
+                "rows": 4,
+                "maxlength": MAX_LENGTH,
+                "placeholder": "Write your message",
+                "aria-describedby": "message-counter message-hint message-error",
+            }
+        ),
     )
 
     def clean_recipient(self):

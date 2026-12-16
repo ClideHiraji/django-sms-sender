@@ -1,4 +1,6 @@
-# Django SMS Sender
+# Padala: Django SMS Sender
+
+*Padala* is Filipino for "send".
 
 IT 120 – Integrative Programming and Technologies, Laboratory Assignment (individual submission).
 
@@ -21,12 +23,24 @@ This project was completed individually, so one member handled every role.
 - Validation: required fields, 10 digits starting with 9, 160-character limit (70 with emoji/special characters)
 - Instant feedback: errors appear under each field while typing (letters typed, wrong first digit, too short, empty or too-long message), and the form won't submit until they're fixed. The server re-checks everything, so validation still holds if JavaScript is off.
 - Error handling: missing/wrong credentials, unknown device, network errors, provider rejections
-- **Additional features:** live character counter, sending history page (`/history/`), admin view
-- Status is reported as *"Submitted to provider"*, never "Delivered", because an accepted API request does not confirm delivery
+- **Additional features:**
+  - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed
+  - "Sending…" state on the button while the message is submitted (it can't be sent twice)
+  - A success screen with an animated check, the message shown as a chat bubble, and **Send another** (keeps the number)
+  - On failure, an inline error and the form keeps what you typed so you can retry
+  - Sending history (`/history/`) that works on phones, with the newest message highlighted
+  - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send, light and dark mode, admin view
+- **Design and motion:** custom CSS (no framework) with Apple-style spring animations, smooth page transitions between Send and History, and full support for the "reduce motion" accessibility setting
+- **Accessibility:** labelled fields with linked hints and errors, screen-reader announcements for sending and character limits, visible keyboard focus, 44px tap targets
+- **Message status tracking:** an accepted API request does not mean the SMS arrived, so the app reports the two steps separately:
+  1. *Submitted*: TextBee accepted the request (shown right after sending).
+  2. *Delivered* / *Failed on phone* (with the reason, e.g. no SMS credit or weak signal) / *Sent, awaiting delivery*: what the TextBee Android phone reported back.
+
+  The app saves TextBee's batch id when sending, then reads `GET /gateway/devices/<DEVICE_ID>/messages?type=sent` to look up each message's status. The success screen and the History page update by themselves every few seconds while a message is still on its way. "Delivered" is only shown when TextBee reports it.
 
 ## Technologies
 
-Python 3, Django, python-dotenv, Bootstrap 5 (CDN), SQLite, TextBee SMS gateway (Android phone as SMS sender).
+Python 3, Django, python-dotenv, SQLite, HTML/CSS/JavaScript (custom stylesheet in `sms_app/static/sms_app/app.css`, Inter font from Google Fonts), TextBee SMS gateway (Android phone as SMS sender).
 The TextBee API is called with Python's built-in `urllib`, so no extra HTTP library is needed.
 
 ## How it works (workflow)
@@ -115,6 +129,10 @@ python manage.py test sms_app
 | SQL injection in message (`'); DROP TABLE …; --`) | Saved as plain text, table intact | Pass |
 | SQL injection in phone number | Rejected by validation | Pass |
 | HTML/script in message | Shown escaped in history, not executed | Pass |
+| Phone reports delivered | History shows "Delivered" | Pass |
+| Phone fails (e.g. no load) | History shows "Failed on phone" with TextBee's reason | Pass |
+| TextBee unreachable while checking status | Notice shown, last known status kept | Pass |
+| Real test, 15 Dec 2026: two messages to an authorized number | One "Delivered"; one "Failed on phone" (Android generic failure, likely no SMS credit or weak signal). Matches the TextBee dashboard | Pass |
 
 _Manual test with a real authorized recipient: (fill in date, number used (masked), result)._
 
@@ -133,5 +151,6 @@ _Manual test with a real authorized recipient: (fill in date, number used (maske
 - Only Philippine mobile numbers are accepted.
 - One recipient per message; messages limited to one SMS: 160 characters, or 70 if the message has emoji or other non-GSM characters.
 - No user login: anyone who can reach the server can send SMS (using the linked phone's load) and see the history. Run it on localhost only.
-- Delivery status is not tracked; "submitted" means TextBee accepted the request.
+- Delivery status is checked for messages from the last 7 days. If TextBee can't be reached, History shows a notice and keeps the last known status.
+- "Delivered" depends on the phone's delivery report; some networks don't send one, so a message can stay at "Sent, awaiting delivery".
 - Sending depends on the linked Android phone being online and having load.

@@ -1,117 +1,86 @@
 {% extends "sms_app/base.html" %}
+{% load static %}
 {% block title %}Send SMS{% endblock %}
 {% block content %}
-<div class="card shadow-sm">
-  <div class="card-body">
-    <h1 class="h4 mb-3">Send an SMS</h1>
+<section class="panel" aria-labelledby="{% if sent %}sent-title{% else %}compose-title{% endif %}">
+
+  {% if sent %}
+  <div class="sent" id="sent-state">
+    <svg class="check" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+      <circle cx="36" cy="36" r="36"/>
+      <path d="M24 37.5 32 45l16-18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1 class="panel-title" id="sent-title" tabindex="-1">Message submitted</h1>
+    <p class="panel-sub" role="status">Your message was submitted to the SMS provider for <strong>{{ sent.display_recipient }}</strong>.</p>
+    <p class="bubble">{{ sent.message }}</p>
+    <div class="live-status" aria-live="polite">{% include "sms_app/_status.html" with sms=sent %}</div>
+    <div class="actions">
+      <a class="btn btn-quiet" href="{% url 'history' %}?new={{ sent.pk }}">View history</a>
+      <a class="btn btn-primary" href="{% url 'send_sms' %}" id="send-another">Send another</a>
+    </div>
+    <p class="fine">Status updates here as your TextBee phone reports back.</p>
+  </div>
+  {% endif %}
+
+  <div id="compose" {% if sent %}hidden{% endif %}>
+    <h1 class="panel-title" id="compose-title">New message</h1>
+    <p class="panel-sub">Send a text to any Philippine mobile number.</p>
+
+    {% if send_error %}
+    <div class="alert" role="alert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5"/><path d="M12 16.5h.01"/></svg>
+      <div><strong>Message not sent</strong>{{ send_error }} Your message is still here, so you can try again.</div>
+    </div>
+    {% endif %}
+
     <form method="post" novalidate id="sms-form">
       {% csrf_token %}
 
-      <div class="mb-3">
-        <label class="form-label" for="{{ form.recipient.id_for_label }}">{{ form.recipient.label }}</label>
-        <div class="input-group has-validation">
-          <span class="input-group-text">+63</span>
+      <div class="field {% if form.recipient.errors %}has-error{% endif %}" id="recipient-field">
+        <label class="field-label" for="{{ form.recipient.id_for_label }}">To</label>
+        <div class="control {% if form.recipient.errors %}is-invalid{% endif %}">
+          <span class="prefix" aria-hidden="true">+63</span>
           {{ form.recipient }}
-          <div class="invalid-feedback" id="recipient-error" aria-live="polite">{{ form.recipient.errors|join:" " }}</div>
         </div>
-        <div class="form-text">Philippine mobile number, 10 digits starting with 9.</div>
+        <div class="slot">
+          <p class="hint" id="recipient-hint">Mobile number after +63: 10 digits starting with 9</p>
+          <p class="error" id="recipient-error" aria-live="polite">{% if form.recipient.errors %}{% include "sms_app/_error_icon.html" %}<span>{{ form.recipient.errors|join:" " }}</span>{% endif %}</p>
+        </div>
       </div>
 
-      <div class="mb-3">
-        <label class="form-label" for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>
-        {{ form.message }}
-        <div class="invalid-feedback" id="message-error" aria-live="polite">{{ form.message.errors|join:" " }}</div>
-        <div class="form-text"><span id="char-count">0</span> / <span id="char-max">{{ limits.max }}</span> characters<span id="char-note"></span></div>
+      <div class="field {% if form.message.errors %}has-error{% endif %}" id="message-field">
+        <label class="field-label" for="{{ form.message.id_for_label }}">Message</label>
+        <div class="control message-control {% if form.message.errors %}is-invalid{% endif %}">
+          {{ form.message }}
+          <div class="message-meta">
+            <span class="counter" id="message-counter"><span class="count">0</span> / <span class="max">{{ limits.max }}</span></span>
+          </div>
+        </div>
+        <div class="slot">
+          <p class="hint" id="message-hint">One SMS holds 160 characters, or 70 if it has emoji</p>
+          <p class="error" id="message-error" aria-live="polite">{% if form.message.errors %}{% include "sms_app/_error_icon.html" %}<span>{{ form.message.errors|join:" " }}</span>{% endif %}</p>
+        </div>
       </div>
 
-      <button type="submit" class="btn btn-primary">Send SMS</button>
+      <div class="actions form-actions">
+        <span class="shortcut"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send</span>
+        <button type="submit" class="btn btn-primary" id="send-btn">
+          <span class="label">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg>
+            Send SMS
+          </span>
+          <span class="busy" aria-hidden="true"><span class="spinner"></span>Sending…</span>
+        </button>
+      </div>
+      <p class="visually-hidden" id="announcer" aria-live="polite"></p>
     </form>
   </div>
-</div>
+</section>
 {{ limits|json_script:"sms-limits" }}
-<script>
-  const limits = JSON.parse(document.getElementById("sms-limits").textContent);
-  const gsm = new Set(limits.gsm);
-  const phone = document.getElementById("id_recipient");
-  const box = document.getElementById("id_message");
-  const touched = new Set();
+<template id="error-icon">{% include "sms_app/_error_icon.html" %}</template>
+{% endblock %}
 
-  function show(input, errorId, error) {
-    input.classList.toggle("is-invalid", Boolean(error));
-    input.setAttribute("aria-invalid", Boolean(error));
-    input.setAttribute("aria-describedby", errorId);
-    document.getElementById(errorId).textContent = error;
-  }
-
-  // Keep only digits; drop a pasted +63 / 63 / 0 prefix; cap at the 10 digits after +63.
-  function phoneDigits(raw) {
-    let d = raw.replace(/[^0-9]/g, "");
-    if (raw.trim().startsWith("+63") || (d.startsWith("63") && d.length > 10)) d = d.slice(2);
-    if (d.startsWith("0")) d = d.slice(1);
-    return d.slice(0, 10);
-  }
-
-  function phoneError(d, hadLetters) {
-    if (hadLetters) return "Only numbers are allowed.";
-    if (!d) return "Please enter the recipient's phone number.";
-    if (d[0] !== "9") return "Mobile number must start with 9, like 917 123 4567.";
-    if (d.length < 10) return `Number is too short: ${d.length} of 10 digits.`;
-    return "";
-  }
-
-  function messageState(text) {
-    const chars = [...text.trim()];  // count characters the way the server does (emoji = 1)
-    const unicode = chars.some(c => !gsm.has(c));
-    const max = unicode ? limits.unicodeMax : limits.max;
-    let error = "";
-    if (!chars.length) error = "Message cannot be empty.";
-    else if (chars.length > max) error = unicode
-      ? `Messages with emoji or special characters must be at most ${max} characters (now ${chars.length}).`
-      : `Message must be at most ${max} characters (now ${chars.length}).`;
-    return { count: chars.length, max, unicode, error };
-  }
-
-  function checkPhone() {
-    const raw = phone.value;
-    const hadLetters = /[^0-9\s+]/.test(raw);
-    const d = phoneDigits(raw);
-    phone.value = [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(" ");
-    const error = phoneError(d, hadLetters);
-    if (touched.has(phone)) show(phone, "recipient-error", error);
-    return hadLetters ? phoneError(d, false) : error;  // letters were stripped, so don't block submit for them
-  }
-
-  function checkMessage() {
-    const s = messageState(box.value);
-    document.getElementById("char-count").textContent = s.count;
-    document.getElementById("char-max").textContent = s.max;
-    document.getElementById("char-note").textContent = s.unicode ? " (emoji/special characters: 70 max)" : "";
-    if (touched.has(box)) show(box, "message-error", s.error);
-    return s.error;
-  }
-
-  phone.addEventListener("input", () => { touched.add(phone); checkPhone(); });
-  phone.addEventListener("blur", () => { touched.add(phone); checkPhone(); });
-  box.addEventListener("input", () => { touched.add(box); checkMessage(); });
-  box.addEventListener("blur", () => { touched.add(box); checkMessage(); });
-
-  document.getElementById("sms-form").addEventListener("submit", e => {
-    touched.add(phone); touched.add(box);
-    const errors = [checkPhone(), checkMessage()];
-    if (errors.some(Boolean)) {
-      e.preventDefault();
-      (errors[0] ? phone : box).focus();
-    }
-  });
-
-  // Show server-side errors (e.g. after a failed submit) with the same styling.
-  for (const [input, id] of [[phone, "recipient-error"], [box, "message-error"]]) {
-    if (document.getElementById(id).textContent.trim()) {
-      input.classList.add("is-invalid");
-      input.setAttribute("aria-describedby", id);
-    }
-  }
-  if (phone.value) checkPhone();
-  checkMessage();
-</script>
+{% block scripts %}
+<script src="{% static 'sms_app/send.js' %}"></script>
+<script src="{% static 'sms_app/status.js' %}"></script>
 {% endblock %}

@@ -1,0 +1,10 @@
+{% with kind=sms.delivery.0 label=sms.delivery.1 %}<span class="status-wrap" data-status-id="{{ sms.pk }}" data-tracking="{{ sms.is_tracking|yesno:'true,false' }}">
+  <span class="status {{ kind }}">
+    {% if kind == "ok" %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+    {% elif kind == "fail" %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10"/><path d="M17 7 7 17"/></svg>
+    {% elif kind == "wait" %}<span class="spinner spinner-sm" aria-hidden="true"></span>
+    {% else %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg>{% endif %}
+    {{ label }}
+  </span>
+  {% if sms.failure_reason %}<span class="item-detail">{{ sms.failure_reason }}</span>{% endif %}
+</span>{% endwith %}

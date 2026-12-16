@@ -1,24 +1,39 @@
 {% extends "sms_app/base.html" %}
-{% block title %}SMS History{% endblock %}
+{% load static %}
+{% block title %}History{% endblock %}
 {% block content %}
-<h1 class="h4 mb-3">Sending history</h1>
-<p class="text-muted small">"Submitted" means the provider accepted the message. It does not confirm delivery to the phone.</p>
-<table class="table table-striped bg-white">
-  <thead><tr><th>Date</th><th>Recipient</th><th>Message</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for sms in sms_list %}
-    <tr>
-      <td class="small">{{ sms.created_at|date:"M d, Y H:i" }}</td>
-      <td>{{ sms.recipient }}</td>
-      <td>{{ sms.message|truncatechars:60 }}</td>
-      <td>
-        <span class="badge {% if sms.status == 'submitted' %}bg-success{% else %}bg-danger{% endif %}">{{ sms.get_status_display }}</span>
-        {% if sms.detail %}<div class="small text-muted">{{ sms.detail }}</div>{% endif %}
-      </td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="4" class="text-center text-muted">No messages sent yet.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+<section class="panel" aria-labelledby="history-title">
+  <div class="history-head">
+    <div>
+      <h1 class="panel-title" id="history-title">History</h1>
+      <p class="panel-sub">Status comes from your TextBee phone and updates by itself while a message is on its way.</p>
+    </div>
+  </div>
+  {% if not tracking_ok %}
+  <p class="notice" role="status">Couldn't reach TextBee to check delivery, so some statuses may be out of date.</p>
+  {% endif %}
+
+  {% if sms_list %}
+  <ol class="history">
+    {% for sms in sms_list %}
+    <li class="item {% if highlight and highlight == sms.pk|stringformat:'s' %}is-new{% endif %}" style="--i: {{ forloop.counter0 }}">
+      <span class="item-to">{{ sms.display_recipient }}</span>
+      <time class="item-time" datetime="{{ sms.created_at|date:'c' }}" title="{{ sms.created_at|date:'M j, Y g:i A' }}">{{ sms.created_at|date:"M j, g:i A" }}</time>
+      <p class="item-msg">{{ sms.message }}</p>
+      <div class="item-foot">{% include "sms_app/_status.html" %}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <p>No messages yet. Every send, successful or not, will show up here.</p>
+    <a class="btn btn-primary" href="{% url 'send_sms' %}">Send your first message</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'sms_app/status.js' %}"></script>
 {% endblock %}
