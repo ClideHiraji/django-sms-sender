@@ -12,6 +12,14 @@ GSM_CHARS = set(
 )
 
 
+class SmsTextField(forms.CharField):
+    """Counts the text the way the browser counter does: a browser posts each newline as CRLF
+    (one SMS character, but two here), and JS trim() also drops a pasted byte-order mark."""
+
+    def to_python(self, value):
+        return super().to_python(value).replace("\r\n", "\n").replace("\ufeff", "").strip()
+
+
 class SmsForm(forms.Form):
     recipient = forms.CharField(
         label="Recipient phone number",
@@ -31,7 +39,7 @@ class SmsForm(forms.Form):
             }
         ),
     )
-    message = forms.CharField(
+    message = SmsTextField(
         max_length=MAX_LENGTH,
         error_messages={
             "required": "Message cannot be empty.",
@@ -64,10 +72,11 @@ class SmsForm(forms.Form):
         return "+63" + number
 
     def clean_message(self):
-        message = self.cleaned_data["message"].strip()
+        message = self.cleaned_data["message"]
         if not message:
             raise forms.ValidationError("Message cannot be empty.")
-        if len(message) > UNICODE_MAX_LENGTH and not set(message) <= GSM_CHARS:
+        # Non-GSM SMS are counted in UTF-16 units, so most emoji take 2 of the 70
+        if not set(message) <= GSM_CHARS and len(message.encode("utf-16-le")) // 2 > UNICODE_MAX_LENGTH:
             raise forms.ValidationError(
                 f"Messages with emoji or special characters must be at most {UNICODE_MAX_LENGTH} characters."
             )

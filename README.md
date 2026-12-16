@@ -26,10 +26,10 @@ This project was completed individually, so one member handled every role.
 - **Additional features:**
   - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed
   - "Sending…" state on the button while the message is submitted (it can't be sent twice)
-  - A success screen with an animated check, the message shown as a chat bubble, and **Send another** (keeps the number)
+  - A result screen that waits for the real outcome: it shows **Sending…** until TextBee reports back, then switches to **Message delivered** (animated check), **Message failed** (with the reason and a **Try again** button that keeps the number and message) or **Sent by your phone** (no delivery report yet). **Send another** keeps the number.
   - On failure, an inline error and the form keeps what you typed so you can retry
-  - Sending history (`/history/`) that works on phones, with the newest message highlighted
-  - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send, light and dark mode, admin view
+  - Sending history (`/history/`) grouped into one chat-style thread per phone number (oldest to newest, each bubble with its time and delivery status), works on phones, with the newest message highlighted; search by number or message text and filter by Delivered / Failed / Sending
+  - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send, light and dark mode with a toggle button (remembers your choice, follows the device setting until you pick one), admin view
 - **Design and motion:** custom CSS (no framework) with Apple-style spring animations, smooth page transitions between Send and History, and full support for the "reduce motion" accessibility setting
 - **Accessibility:** labelled fields with linked hints and errors, screen-reader announcements for sending and character limits, visible keyboard focus, 44px tap targets
 - **Message status tracking:** an accepted API request does not mean the SMS arrived, so the app reports the two steps separately:
@@ -125,7 +125,7 @@ python manage.py test sms_app
 | Incorrect credentials | Failure message, API key not shown | Pass |
 | Network error | "Could not reach the SMS provider" | Pass |
 | Provider rejection | "Rejected the message" | Pass |
-| History page | Shows previous attempts | Pass |
+| History page | Shows previous attempts, grouped into one thread per number | Pass |
 | SQL injection in message (`'); DROP TABLE …; --`) | Saved as plain text, table intact | Pass |
 | SQL injection in phone number | Rejected by validation | Pass |
 | HTML/script in message | Shown escaped in history, not executed | Pass |

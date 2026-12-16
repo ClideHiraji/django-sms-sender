@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.db import models
+from django.utils import timezone
 
 
 class SmsMessage(models.Model):
@@ -20,23 +23,37 @@ class SmsMessage(models.Model):
         ordering = ["-created_at"]
 
     FINAL_STATES = ("delivered", "failed")
+    TRACK_FOR = timedelta(days=7)  # after this we stop asking TextBee and stop showing a spinner
 
     @property
     def is_tracking(self):
         """Still waiting to hear whether the phone delivered it."""
-        return self.status == "submitted" and self.provider_status not in self.FINAL_STATES
+        return (
+            self.status == "submitted"
+            and self.provider_status not in self.FINAL_STATES
+            and timezone.now() - self.created_at <= self.TRACK_FOR
+        )
 
     @property
     def delivery(self):
         """(kind, label) for the status pill. kind is ok / fail / wait / neutral."""
         if self.status == "failed":
             return "fail", "Not sent"
+        if self.provider_status not in self.FINAL_STATES and not self.is_tracking:
+            return "neutral", "No delivery report"  # gave up waiting; TextBee never said
         return {
             "delivered": ("ok", "Delivered"),
             "failed": ("fail", "Failed on phone"),
             "sent": ("wait", "Sent, awaiting delivery"),
             "pending": ("wait", "Sending…"),
         }.get(self.provider_status, ("neutral", "Submitted to provider"))
+
+    @property
+    def state(self):
+        """One word for the result screen: submitted / pending / sent / delivered / failed."""
+        if self.status == "failed":
+            return "failed"
+        return self.provider_status or "submitted"
 
     @property
     def failure_reason(self):

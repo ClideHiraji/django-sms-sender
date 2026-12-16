@@ -13,17 +13,60 @@
   <p class="notice" role="status">Couldn't reach TextBee to check delivery, so some statuses may be out of date.</p>
   {% endif %}
 
-  {% if sms_list %}
-  <ol class="history">
-    {% for sms in sms_list %}
-    <li class="item {% if highlight and highlight == sms.pk|stringformat:'s' %}is-new{% endif %}" style="--i: {{ forloop.counter0 }}">
-      <span class="item-to">{{ sms.display_recipient }}</span>
-      <time class="item-time" datetime="{{ sms.created_at|date:'c' }}" title="{{ sms.created_at|date:'M j, Y g:i A' }}">{{ sms.created_at|date:"M j, g:i A" }}</time>
-      <p class="item-msg">{{ sms.message }}</p>
-      <div class="item-foot">{% include "sms_app/_status.html" %}</div>
+  {% if any_messages %}
+  <form class="history-tools" method="get" role="search">
+    <label class="search">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="visually-hidden">Search number or message</span>
+      <input type="search" name="q" value="{{ query }}" placeholder="Search number or message" autocomplete="off" enterkeyhint="search">
+      {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    </label>
+    <nav class="filters" aria-label="Filter by status">
+      {% for key, label in filters %}
+      <a href="?{% if query %}q={{ query|urlencode }}{% if key %}&amp;{% endif %}{% endif %}{% if key %}status={{ key }}{% endif %}"{% if status == key %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </form>
+  {% endif %}
+
+  {% if threads %}
+  <ol class="threads">
+    {% for thread in threads %}
+    <li class="thread-item" style="--i: {{ forloop.counter0 }}">
+      <details class="thread" name="thread"{% if thread.open %} open{% endif %}>
+        <summary>
+          <span class="thread-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 24c.6-5.2 4.2-8.6 8.5-8.6s7.9 3.4 8.5 8.6z"/></svg></span>
+          <span class="thread-main">
+            <span class="item-to">{{ thread.latest.display_recipient }}</span>
+            <span class="thread-preview">{{ thread.latest.message }}</span>
+          </span>
+          <span class="thread-meta">
+            <time class="item-time" datetime="{{ thread.latest.created_at|date:'c' }}">{{ thread.latest.created_at|date:"M j, g:i A" }}</time>
+            <span class="thread-count">{{ thread.messages|length }} message{{ thread.messages|length|pluralize }}</span>
+          </span>
+          <svg class="thread-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </summary>
+        <ol class="chat" aria-label="Messages to {{ thread.latest.display_recipient }}">
+          {% for sms in thread.messages %}
+          <li class="chat-msg{% if sms.state == 'failed' %} is-failed{% endif %}{% if highlight == sms.pk|stringformat:'s' %} is-new{% endif %}" style="--j: {{ forloop.counter0 }}">
+            <p class="chat-bubble">{{ sms.message }}</p>
+            <div class="chat-foot">
+              <time datetime="{{ sms.created_at|date:'c' }}" title="{{ sms.created_at|date:'M j, Y g:i A' }}">{{ sms.created_at|date:"M j, g:i A" }}</time>
+              {% include "sms_app/_status.html" %}
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+      </details>
     </li>
     {% endfor %}
   </ol>
+  {% elif filtering %}
+  <div class="empty">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <p>No messages match{% if query %} “{{ query }}”{% endif %}.</p>
+    <a class="btn btn-quiet" href="{% url 'history' %}">Show all messages</a>
+  </div>
   {% else %}
   <div class="empty">
     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -36,4 +79,12 @@
 
 {% block scripts %}
 <script src="{% static 'sms_app/status.js' %}"></script>
+<script>
+  // Open threads start at the newest message (the bottom), like a chat app
+  function toBottom(thread) { var chat = thread.querySelector(".chat"); if (chat) chat.scrollTop = chat.scrollHeight; }
+  document.querySelectorAll(".thread").forEach(function (t) {
+    if (t.open) toBottom(t);
+    t.addEventListener("toggle", function () { if (t.open) toBottom(t); });
+  });
+</script>
 {% endblock %}

@@ -32,7 +32,7 @@
       }
     } else if (had) {
       // let the fade-out finish before emptying, so the text doesn't vanish mid-transition
-      setTimeout(() => { if (!f.field.classList.contains("has-error")) f.error.replaceChildren(); }, 240);
+      setTimeout(() => { if (!f.field.classList.contains("has-error")) f.error.replaceChildren(); }, 200); // just past --t2
     }
   }
 
@@ -73,10 +73,11 @@
   let lastMax = limits.max;
 
   function messageState() {
-    const chars = [...box.value.trim()]; // count like the server: one emoji = one character
-    const unicode = chars.some(c => !gsm.has(c));
+    const text = box.value.trim();
+    const unicode = [...text].some(c => !gsm.has(c));
     const max = unicode ? limits.unicodeMax : limits.max;
-    return { count: chars.length, max, unicode };
+    // .length counts UTF-16 units, like the phone network and the server: most emoji count as 2
+    return { count: text.length, max, unicode };
   }
 
   function messageProblem(s, final) {
@@ -152,16 +153,24 @@
   const compose = document.getElementById("compose");
   if (sentState) {
     document.getElementById("sent-title").focus({ preventScroll: true });
-    document.getElementById("send-another").addEventListener("click", e => {
+    // "Send another" keeps the number; "Try again" (after a failure) keeps the message too
+    const backToCompose = keepMessage => e => {
       e.preventDefault();
-      const swap = () => { sentState.hidden = true; compose.hidden = false; };
+      const message = e.currentTarget.dataset.message; // read now: currentTarget is gone once the transition runs
+      const swap = () => {
+        sentState.hidden = true;
+        compose.hidden = false;
+        if (keepMessage) { box.value = message; checkMessage(false); grow(); }
+        (keepMessage ? sendBtn : box).focus(); // after unhiding, or focus has nowhere to go
+      };
       if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.startViewTransition(swap);
       } else {
         swap();
       }
-      box.focus();
-    });
+    };
+    document.getElementById("send-another").addEventListener("click", backToCompose(false));
+    document.getElementById("try-again").addEventListener("click", backToCompose(true));
   }
 
   // Initial state (also covers values re-rendered after a server-side error)
