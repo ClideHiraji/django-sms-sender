@@ -6,7 +6,8 @@ IT 120 – Integrative Programming and Technologies, Laboratory Assignment (indi
 
 A Django web app that sends SMS through the [TextBee](https://textbee.dev) gateway. A user enters a
 Philippine mobile number and a message; the app validates the input, submits it to TextBee, shows a
-success or error message, and records every attempt in a history page.
+success or error message, and records every attempt in a history page. Saved contacts can be picked when sending
+and show by name in the history.
 
 ## Screenshots
 
@@ -14,6 +15,7 @@ success or error message, and records every attempt in a history page.
 |---|---|---|
 | **Send** | ![Send page, light mode](docs/screenshots/send-light.png) | ![Send page, dark mode](docs/screenshots/send-dark.png) |
 | **History** (searching "924") | ![History page, light mode](docs/screenshots/history-light.png) | ![History page, dark mode](docs/screenshots/history-dark.png) |
+| **Contacts** | ![Contacts page, light mode](docs/screenshots/contacts-light.png) | ![Contacts page, dark mode](docs/screenshots/contacts-dark.png) |
 
 _Screenshots use made-up sample numbers, not real recipients._
 
@@ -32,6 +34,12 @@ This project was completed individually, so one member handled every role.
 - Validation: required fields, 10 digits starting with 9, 160-character limit (70 with emoji/special characters, where most emoji count as 2, like on the phone network)
 - Instant feedback: errors appear under each field while typing (letters typed, wrong first digit, too short, empty or too-long message), and the form won't submit until they're fixed. The server re-checks everything, so validation still holds if JavaScript is off.
 - Error handling: missing/wrong credentials, unknown device, network errors, provider rejections
+- **Contact management** (`/contacts/`):
+  - Add, edit, delete and search contacts (name + Philippine mobile number). Numbers are checked the same way as on the Send form, typed or pasted in any form (`917 123 4567`, `09…`, `+63…`), and the same number can't be saved twice.
+  - On the Send page, a **Contacts** menu beside "To" fills in a saved number; each contact also has a **Send** button that opens the form with their number filled in.
+  - After sending to a number that isn't saved yet, the result pop-up offers **Save contact**: type a name and it's saved without leaving the pop-up. The same **Save contact** box appears under an unsaved number's messages in History, so numbers you texted before can be saved too. Numbers are never saved automatically, so one-off or mistyped numbers don't clutter the list.
+  - History shows a saved contact's name (with initials in the avatar) instead of only the number, and searching History by name works too.
+  - Deleting a contact asks first and never deletes their messages: History simply shows the number again.
 - **Additional features:**
   - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed (most emoji count as 2)
   - "Sending…" state on the button while the message is submitted (it can't be sent twice)
@@ -103,6 +111,7 @@ Then open in your browser:
 |---|---|
 | Send SMS | http://127.0.0.1:8000/ |
 | Sending history | http://127.0.0.1:8000/history/ |
+| Contacts | http://127.0.0.1:8000/contacts/ |
 | Admin panel | `http://127.0.0.1:8000/<DJANGO_ADMIN_URL>` (value from `.env`; `/admin/` if unset) |
 
 To stop the server, press **Ctrl+C** in the terminal.
@@ -141,11 +150,22 @@ python manage.py test sms_app
 | Phone reports delivered | History shows "Delivered" | Pass |
 | Phone fails (e.g. no load) | History shows "Failed on phone" with TextBee's reason | Pass |
 | TextBee unreachable while checking status | Notice shown, last known status kept | Pass |
+| Add contact with `+63 917-123-4567` | Saved as `+639171234567` | Pass |
+| Contact with invalid number or empty name | Validation error, nothing saved | Pass |
+| Contact with an already saved number | "You already saved this number" | Pass |
+| Edit contact | Form shows the current number; changes are saved | Pass |
+| Delete contact | Contact removed, their messages stay in History; a plain link (GET) can't delete | Pass |
+| Search contacts by name or number | Only matching contacts listed | Pass |
+| History with a saved contact | Shows the name, and searching by name finds their messages | Pass |
+| Send page with contacts / `?to=` link | Contacts menu lists them; the link fills in the number | Pass |
+| "Save contact" in History | Shown only under unsaved numbers | Pass |
+| "Save contact" in the pop-up after sending | Offered only for unsaved numbers; saves without leaving the pop-up; a duplicate is refused | Pass |
 | Real test, 15 Dec 2026: two messages to an authorized number | One "Delivered"; one "Failed on phone" (Android generic failure, likely no SMS credit or weak signal). Matches the TextBee dashboard | Pass |
 
 ## Security
 
 - Credentials live only in `.env` / environment variables; `.env.example` holds placeholders.
+- Contacts can only be deleted with a CSRF-protected POST, never by visiting a link.
 - Error messages never include the API key.
 - Django CSRF protection is on for the form.
 - SQL injection: all database access goes through the Django ORM, which sends user input as query parameters, never as part of the SQL text. There is no raw SQL in the project. The phone number is also restricted to digits by validation.
@@ -157,7 +177,7 @@ python manage.py test sms_app
 
 - Only Philippine mobile numbers are accepted.
 - One recipient per message; messages limited to one SMS: 160 characters, or 70 if the message has emoji or other non-GSM characters (most emoji count as 2, so 35 emoji fill one SMS).
-- No user login: anyone who can reach the server can send SMS (using the linked phone's load) and see the history. Run it on localhost only.
+- No user login: anyone who can reach the server can send SMS (using the linked phone's load) and see the history and contacts. Run it on localhost only.
 - Delivery status is checked for messages from the last 7 days. If TextBee can't be reached, History shows a notice and keeps the last known status.
 - "Delivered" depends on the phone's delivery report; some networks don't send one, so a message can stay at "Sent, awaiting delivery".
 - Sending depends on the linked Android phone being online and having load.

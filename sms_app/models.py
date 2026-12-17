@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -69,3 +70,32 @@ class SmsMessage(models.Model):
 
     def __str__(self):
         return f"{self.recipient} ({self.status})"
+
+
+class Contact(models.Model):
+    """A saved recipient. Messages keep their own number, so deleting a contact never touches history."""
+
+    name = models.CharField(max_length=60)
+    phone = models.CharField(max_length=13, unique=True)  # +639XXXXXXXXX, same form SmsMessage.recipient uses
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = [Lower("name")]
+
+    @property
+    def display_phone(self):
+        p = self.phone
+        return f"+63 {p[3:6]} {p[6:9]} {p[9:]}" if p.startswith("+63") and len(p) == 13 else p
+
+    @property
+    def local_phone(self):
+        """917 123 4567: what goes in the Send form after the fixed +63."""
+        return self.display_phone[4:]
+
+    @property
+    def initials(self):
+        parts = self.name.split()
+        return "".join(p[0] for p in parts[:2]).upper() or "?"
+
+    def __str__(self):
+        return f"{self.name} ({self.phone})"

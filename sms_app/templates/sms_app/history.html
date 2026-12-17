@@ -17,8 +17,8 @@
   <form class="history-tools" method="get" role="search">
     <label class="search">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.6 9.2a3.2 3.2 0 0 1 2.2-2.1"/><path d="m15.4 15.4 4.6 4.6"/></svg>
-      <span class="visually-hidden">Search number or message</span>
-      <input type="search" name="q" value="{{ query }}" placeholder="Search number or message" autocomplete="off" enterkeyhint="search">
+      <span class="visually-hidden">Search name, number or message</span>
+      <input type="search" name="q" value="{{ query }}" placeholder="Search name, number or message" autocomplete="off" enterkeyhint="search">
       {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
     </label>
     <nav class="filters" aria-label="Filter by status">
@@ -36,9 +36,9 @@
     <li class="thread-item" style="--vt: t{{ thread.latest.recipient|cut:'+' }}">
       <details class="thread{% if thread.open %} is-initial{% endif %}"{% if thread.open %} open{% endif %}>
         <summary>
-          <span class="thread-avatar" aria-hidden="true" style="--d: {{ thread.latest.recipient|slice:'-1:' }}">{{ thread.latest.recipient|slice:'-2:' }}</span>
+          <span class="thread-avatar" aria-hidden="true" style="--d: {{ thread.latest.recipient|slice:'-1:' }}">{% if thread.contact %}{{ thread.contact.initials }}{% else %}{{ thread.latest.recipient|slice:'-2:' }}{% endif %}</span>
           <span class="thread-main">
-            <span class="item-to">{{ thread.latest.display_recipient }}</span>
+            <span class="item-to">{% if thread.contact %}{{ thread.contact.name }} <span class="item-num">{{ thread.latest.display_recipient }}</span>{% else %}{{ thread.latest.display_recipient }}{% endif %}</span>
             <span class="thread-preview">{{ thread.latest.message }}</span>
           </span>
           <span class="thread-meta">
@@ -47,7 +47,7 @@
           </span>
           <svg class="thread-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         </summary>
-        <ol class="chat" aria-label="Messages to {{ thread.latest.display_recipient }}">
+        <ol class="chat" aria-label="Messages to {{ thread.contact.name|default:thread.latest.display_recipient }}">
           {% for sms in thread.messages %}
           <li class="chat-msg{% if sms.state == 'failed' %} is-failed{% endif %}{% if highlight == sms.pk|stringformat:'s' %} is-new{% endif %}" style="--j: {{ forloop.revcounter0 }}">
             <p class="chat-bubble">{{ sms.message }}</p>
@@ -58,6 +58,16 @@
           </li>
           {% endfor %}
         </ol>
+        {% if not thread.contact and thread.latest.recipient|slice:":4" == "+639" %}
+        <form class="quick-save thread-save" method="post" action="{% url 'contacts' %}" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="phone" value="{{ thread.latest.recipient }}">
+          <label class="visually-hidden" for="save-{{ thread.latest.pk }}">Save {{ thread.latest.display_recipient }} as a contact. Name</label>
+          <input class="input" id="save-{{ thread.latest.pk }}" name="name" placeholder="Save number as…" maxlength="60" autocomplete="off">
+          <button type="submit" class="btn btn-quiet btn-small">Save contact</button>
+          <p class="quick-save-msg" aria-live="polite"></p>
+        </form>
+        {% endif %}
       </details>
     </li>
     {% endfor %}
@@ -81,6 +91,31 @@
 
 {% block scripts %}
 <script src="{% static 'sms_app/status.js' %}"></script>
+<script>
+  // "Save contact" under an unsaved number's messages: saved in the background, and the row takes the name at once.
+  // Delegated, because search and filters replace the rows.
+  document.addEventListener("submit", function (e) {
+    var f = e.target.closest(".thread-save");
+    if (!f) return;
+    e.preventDefault();
+    var msg = f.querySelector(".quick-save-msg");
+    if (!f.elements.name.value.trim()) { msg.textContent = "Type a name first."; f.elements.name.focus(); return; }
+    fetch(f.action, { method: "POST", body: new FormData(f), headers: { "X-Quick-Save": "1" } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.errors) { msg.textContent = Object.values(d.errors)[0][0]; return; }
+        var row = f.closest(".thread");
+        var to = row.querySelector(".item-to");
+        var num = Object.assign(document.createElement("span"), { className: "item-num", textContent: to.textContent.trim() });
+        to.replaceChildren(d.name + " ", num);
+        row.querySelector(".thread-avatar").textContent = d.initials;
+        var saved = Object.assign(document.createElement("p"), { className: "quick-saved", textContent: "Saved as " + d.name + "." });
+        saved.setAttribute("role", "status");
+        f.replaceWith(saved);
+      })
+      .catch(function () { msg.textContent = "Couldn't save the contact. Try again."; });
+  });
+</script>
 <script>
   // Open threads start at the newest message (the bottom), like a chat app
   function toBottom(thread) { var chat = thread.querySelector(".chat"); if (chat) chat.scrollTop = chat.scrollHeight; }

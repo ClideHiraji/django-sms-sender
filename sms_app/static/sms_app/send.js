@@ -115,6 +115,19 @@
   const autoGrow = !CSS.supports("field-sizing", "content");
   const grow = () => { if (autoGrow) { box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; } };
 
+  // Picking a saved contact fills in their number and moves on to the message
+  const pick = document.getElementById("contact-pick");
+  if (pick) {
+    pick.closest("label").hidden = false; // no JS, no picker: the field still takes a typed number
+    pick.addEventListener("change", () => {
+      if (!pick.value) return;
+      phone.value = pick.value;
+      checkPhone(true);
+      pick.value = "";
+      box.focus();
+    });
+  }
+
   phone.addEventListener("input", () => checkPhone(false));
   phone.addEventListener("blur", () => { if (phone.value) checkPhone(true); });
   box.addEventListener("input", () => { checkMessage(false); grow(); });
@@ -178,6 +191,25 @@
     const retry = dialog.querySelector("#try-again");
     retry.addEventListener("click", dismiss(retry.dataset.message));
     dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); }); // tap outside the card
+
+    // "Save as contact": saved in the background, so the pop-up stays open
+    const quick = dialog.querySelector(".quick-save");
+    if (quick) quick.addEventListener("submit", e => {
+      e.preventDefault();
+      const msg = quick.querySelector(".quick-save-msg");
+      if (!quick.elements.name.value.trim()) { msg.textContent = "Type a name first."; quick.elements.name.focus(); return; }
+      fetch(quick.action, { method: "POST", body: new FormData(quick), headers: { "X-Quick-Save": "1" } })
+        .then(r => r.json())
+        .then(d => {
+          if (d.errors) { msg.textContent = Object.values(d.errors).flat()[0]; return; }
+          const saved = Object.assign(document.createElement("p"), { className: "quick-saved", textContent: `Saved as ${d.name}.` });
+          saved.setAttribute("role", "status");
+          quick.replaceWith(saved);
+          dialog.querySelector(".receipt dd").textContent = d.name;
+          if (pick) pick.add(new Option(`${d.name} · ${d.local}`, d.local));
+        })
+        .catch(() => { msg.textContent = "Couldn't save the contact. Try again."; });
+    });
     dialog.addEventListener("close", () => {
       if (keep !== null) { box.value = keep; checkMessage(false); grow(); }
       (keep !== null ? sendBtn : box).focus();

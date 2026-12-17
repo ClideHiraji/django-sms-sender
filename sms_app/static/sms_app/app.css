@@ -181,6 +181,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .segmented > * { grid-row: 1; }
 .segmented a:nth-of-type(1) { grid-column: 1; }
 .segmented a:nth-of-type(2) { grid-column: 2; }
+.segmented a:nth-of-type(3) { grid-column: 3; }
 .seg-pill {
   z-index: -1;
   border-radius: 999px;
@@ -962,6 +963,97 @@ textarea.input {
 @keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* ---------- Reduced motion: keep state changes, drop movement ---------- */
+
+/* ---------- Contacts ---------- */
+
+.contact-form {
+  margin: 4px 0 20px;
+  padding: 16px 16px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-line, color-mix(in srgb, var(--ink) 8%, transparent));
+}
+.contact-form.is-editing { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+.contact-form-title { margin: 0 0 12px; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
+.contact-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.contact-fields .field { min-width: 0; margin-bottom: 0; }
+.contact-fields .input { min-width: 0; } /* lets the +63 box shrink to its column instead of poking out */
+.contact-actions { justify-content: flex-end; gap: 8px; margin-top: 2px; }
+
+.contact-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.contact-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-line, transparent);
+}
+.contact-row.is-current { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+.contact-row .thread-main { min-width: 0; }
+.contact-row .item-to { overflow: hidden; text-overflow: ellipsis; }
+.contact-row-actions { display: flex; gap: 4px; }
+.contact-row-actions form { display: contents; }
+
+.btn-small { min-height: 36px; padding: 0 12px; font-size: .8125rem; }
+.btn-danger { color: var(--danger); }
+@media (hover: hover) { .btn-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); } }
+
+.notice-ok::before { background: var(--ok, #1f9d6b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok, #1f9d6b) 22%, transparent); }
+.empty-note { margin: 8px 0 0; color: var(--ink-2); font-size: .9375rem; text-align: center; }
+
+/* Send form: a quiet "Contacts" menu beside the To label fills in a saved number */
+.field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.contact-pick select {
+  max-width: 220px;
+  min-height: 32px;
+  padding: 0 28px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+  color: var(--ink);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+}
+.contact-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Pop-up after sending: offer to save a new number as a contact */
+.quick-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; }
+.quick-save .input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.quick-save .input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.quick-save .btn { min-height: 40px; }
+.quick-save-msg { flex-basis: 100%; margin: 0; color: var(--danger); font-size: .8125rem; }
+.quick-save-msg:empty { display: none; }
+.thread-save { margin: 0 12px 12px; }
+.thread .quick-saved { margin: 0 12px 12px; }
+.quick-saved { margin: 0 0 16px; color: var(--ink-2); font-size: .875rem; text-align: center; animation: rise var(--t3) var(--ease-spring) both; }
+
+/* History: a saved contact shows its name, with the number beside it in small type */
+.item-num { margin-left: 6px; color: var(--ink-2); font-size: .8125rem; font-weight: 500; }
+
+@media (max-width: 560px) {
+  .topbar { gap: 8px; }
+  .segmented a { padding: 0 12px; } /* three tabs, the logo and the theme button share a 375px phone */
+  .contact-pick select { max-width: 170px; }
+  .contact-fields { grid-template-columns: 1fr; }
+  .contact-row { grid-template-columns: auto 1fr; padding-left: 12px; }
+  .contact-row-actions { grid-column: 1 / -1; justify-content: flex-end; }
+  .item-num { display: block; margin-left: 0; }
+}
 
 /* ---------- Premium layer (experiment, branch premium-ui) ----------
    Takes its look from the Midnight bubble logo: frosted-glass cards on a flat page, a gradient

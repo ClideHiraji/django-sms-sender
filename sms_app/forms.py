@@ -2,6 +2,8 @@ import re
 
 from django import forms
 
+from .models import Contact
+
 MAX_LENGTH = 160
 UNICODE_MAX_LENGTH = 70  # one SMS holds only 70 chars once any non-GSM char (emoji, etc.) is present
 LOCAL_MOBILE = re.compile(r"^9[0-9]{9}$")  # the part after +63; [0-9], not \d: \d also matches non-ASCII digits
@@ -10,6 +12,24 @@ GSM_CHARS = set(
     "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
     "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà^{}\\[~]|€"
 )
+
+
+PHONE_ERROR = "Invalid phone number. Enter 10 digits starting with 9, like 917 123 4567."
+
+
+def normalize_mobile(value):
+    """Any way people type a PH mobile number -> +639XXXXXXXXX, or ValidationError."""
+    number = re.sub(r"[\s-]", "", value)
+    # Tolerate a pasted full number: +639..., 639... or 09...
+    if number.startswith("+63"):
+        number = number[3:]
+    elif number.startswith("63") and len(number) == 12:
+        number = number[2:]
+    elif number.startswith("0"):
+        number = number[1:]
+    if not LOCAL_MOBILE.match(number):
+        raise forms.ValidationError(PHONE_ERROR)
+    return "+63" + number
 
 
 class SmsTextField(forms.CharField):
@@ -26,7 +46,7 @@ class SmsForm(forms.Form):
         max_length=20,
         error_messages={
             "required": "Please enter the recipient's phone number.",
-            "max_length": "Invalid phone number. Enter 10 digits starting with 9, like 917 123 4567.",
+            "max_length": PHONE_ERROR,
         },
         widget=forms.TextInput(
             attrs={
@@ -57,19 +77,7 @@ class SmsForm(forms.Form):
     )
 
     def clean_recipient(self):
-        number = re.sub(r"[\s-]", "", self.cleaned_data["recipient"])
-        # Tolerate a pasted full number: +639..., 639... or 09...
-        if number.startswith("+63"):
-            number = number[3:]
-        elif number.startswith("63") and len(number) == 12:
-            number = number[2:]
-        elif number.startswith("0"):
-            number = number[1:]
-        if not LOCAL_MOBILE.match(number):
-            raise forms.ValidationError(
-                "Invalid phone number. Enter 10 digits starting with 9, like 917 123 4567."
-            )
-        return "+63" + number
+        return normalize_mobile(self.cleaned_data["recipient"])
 
     def clean_message(self):
         message = self.cleaned_data["message"]
@@ -81,3 +89,45 @@ class SmsForm(forms.Form):
                 f"Messages with emoji or special characters must be at most {UNICODE_MAX_LENGTH} characters."
             )
         return message
+
+
+class ContactForm(forms.ModelForm):
+    # Declared here so it takes "917 123 4567" or a pasted +63 number; clean_phone stores +639XXXXXXXXX
+    phone = forms.CharField(
+        label="Mobile number",
+        max_length=20,
+        error_messages={
+            "required": "Please enter a mobile number.",
+            "max_length": PHONE_ERROR,
+            "unique": "You already saved this number.",  # raised by the model's unique check
+        },
+        widget=forms.TextInput(
+            attrs={"class": "input", "placeholder": "9XX XXX XXXX", "inputmode": "numeric", "autocomplete": "off"}
+        ),
+    )
+
+    class Meta:
+        model = Contact
+        fields = ["name", "phone"]
+        labels = {"name": "Name"}
+        error_messages = {
+            "name": {"required": "Please enter a name."},
+        }
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "input", "placeholder": "Juan dela Cruz", "autocomplete": "off"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The model stores +639...; the box sits after a fixed +63, so show "917 123 4567" when editing
+        if self.instance.pk and not self.is_bound:
+            self.initial["phone"] = self.instance.local_phone
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        if not name:
+            raise forms.ValidationError("Please enter a name.")
+        return name
+
+    def clean_phone(self):
+        return normalize_mobile(self.cleaned_data["phone"])

@@ -1,0 +1,86 @@
+{% extends "sms_app/base.html" %}
+{% block title %}Contacts{% endblock %}
+{% block content %}
+<section class="panel" aria-labelledby="contacts-title">
+  <h1 class="panel-title" id="contacts-title">Contacts</h1>
+  <p class="panel-sub">Save the numbers you text often, then pick them when sending.</p>
+
+  {% for message in messages %}
+  <p class="notice notice-ok" role="status">{{ message }}</p>
+  {% endfor %}
+
+  <form method="post" class="contact-form{% if editing %} is-editing{% endif %}" novalidate
+        action="{% if editing %}{% url 'contact_edit' editing.pk %}{% else %}{% url 'contacts' %}{% endif %}">
+    {% csrf_token %}
+    <h2 class="contact-form-title">{% if editing %}Edit {{ editing.name }}{% else %}New contact{% endif %}</h2>
+    <div class="contact-fields">
+      <div class="field {% if form.name.errors %}has-error{% endif %}">
+        <label class="field-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+        <div class="control {% if form.name.errors %}is-invalid{% endif %}">{{ form.name }}</div>
+        <div class="slot"><p class="error" aria-live="polite">{% if form.name.errors %}{% include "sms_app/_error_icon.html" %}<span>{{ form.name.errors|join:" " }}</span>{% endif %}</p></div>
+      </div>
+      <div class="field {% if form.phone.errors %}has-error{% endif %}">
+        <label class="field-label" for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+        <div class="control {% if form.phone.errors %}is-invalid{% endif %}">
+          <span class="prefix" aria-hidden="true">+63</span>
+          {{ form.phone }}
+        </div>
+        <div class="slot"><p class="error" aria-live="polite">{% if form.phone.errors %}{% include "sms_app/_error_icon.html" %}<span>{{ form.phone.errors|join:" " }}</span>{% endif %}</p></div>
+      </div>
+    </div>
+    <div class="actions contact-actions">
+      {% if editing %}<a class="btn btn-quiet" href="{% url 'contacts' %}">Cancel</a>{% endif %}
+      <button type="submit" class="btn btn-primary">{% if editing %}Save changes{% else %}Add contact{% endif %}</button>
+    </div>
+  </form>
+
+  {% if any_contacts %}
+  <form class="history-tools" method="get" role="search">
+    <label class="search">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.6 9.2a3.2 3.2 0 0 1 2.2-2.1"/><path d="m15.4 15.4 4.6 4.6"/></svg>
+      <span class="visually-hidden">Search contacts</span>
+      <input type="search" name="q" value="{{ query }}" placeholder="Search name or number" autocomplete="off" enterkeyhint="search">
+    </label>
+  </form>
+
+  {% if contacts %}
+  <ul class="contact-list">
+    {% for c in contacts %}
+    <li class="contact-row{% if editing.pk == c.pk %} is-current{% endif %}">
+      <span class="thread-avatar" aria-hidden="true" style="--d: {{ c.phone|slice:'-1:' }}">{{ c.initials }}</span>
+      <span class="thread-main">
+        <span class="item-to">{{ c.name }}</span>
+        <span class="thread-preview">{{ c.display_phone }}</span>
+      </span>
+      <span class="contact-row-actions">
+        <a class="btn btn-quiet btn-small" href="{% url 'send_sms' %}?to={{ c.phone|cut:'+' }}" aria-label="Send a message to {{ c.name }}">Send</a>
+        <a class="btn btn-quiet btn-small" href="{% url 'contact_edit' c.pk %}" aria-label="Edit {{ c.name }}">Edit</a>
+        <form method="post" action="{% url 'contact_delete' c.pk %}" data-confirm="Delete {{ c.name }}? Their messages stay in History.">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-quiet btn-small btn-danger" aria-label="Delete {{ c.name }}">Delete</button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">
+    <p>No contacts match “{{ query }}”.</p>
+    <a class="btn btn-quiet" href="{% url 'contacts' %}">Show all contacts</a>
+  </div>
+  {% endif %}
+  {% else %}
+  <p class="empty-note">No contacts yet. Add someone above and they'll appear here.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Ask before deleting; without JS the button still works (the server never deletes on a plain link)
+  document.addEventListener("submit", function (e) {
+    var msg = e.target.dataset.confirm;
+    if (msg && !confirm(msg)) e.preventDefault();
+  });
+</script>
+{% endblock %}

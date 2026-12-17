@@ -19,7 +19,18 @@
       {% csrf_token %}
 
       <div class="field {% if form.recipient.errors %}has-error{% endif %}" id="recipient-field">
-        <label class="field-label" for="{{ form.recipient.id_for_label }}">To</label>
+        <div class="field-label-row">
+          <label class="field-label" for="{{ form.recipient.id_for_label }}">To</label>
+          {% if contacts %}
+          <label class="contact-pick" hidden>
+            <span class="visually-hidden">Pick a saved contact</span>
+            <select id="contact-pick">
+              <option value="">Contacts</option>
+              {% for c in contacts %}<option value="{{ c.local_phone }}">{{ c.name }} · {{ c.local_phone }}</option>{% endfor %}
+            </select>
+          </label>
+          {% endif %}
+        </div>
         <div class="control {% if form.recipient.errors %}is-invalid{% endif %}">
           <span class="prefix" aria-hidden="true">+63</span>
           {{ form.recipient }}
@@ -93,12 +104,23 @@
     </div>
 
     <dl class="receipt">
-      <div><dt>To</dt><dd>{{ sent.display_recipient }}</dd></div>
+      <div><dt>To</dt><dd>{{ sent_contact.name|default:sent.display_recipient }}</dd></div>
       <div><dt>Time</dt><dd><time datetime="{{ sent.created_at|date:'c' }}">{{ sent.created_at|date:"g:i A" }}</time></dd></div>
       <div><dt>Length</dt><dd>{{ sent.message|length }} char{{ sent.message|length|pluralize }}</dd></div>
     </dl>
 
     <p class="bubble">{{ sent.message }}</p>
+    {% if not sent_contact %}
+    {# Offer, never auto-save: a contact needs a name, and one-off numbers would clutter the list. #}
+    <form class="quick-save" method="post" action="{% url 'contacts' %}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="phone" value="{{ sent.display_recipient }}">
+      <label class="visually-hidden" for="quick-save-name">Save {{ sent.display_recipient }} as a contact. Name</label>
+      <input class="input" id="quick-save-name" name="name" placeholder="Save number as…" maxlength="60" autocomplete="off">
+      <button type="submit" class="btn btn-quiet btn-small">Save contact</button>
+      <p class="quick-save-msg" aria-live="polite"></p>
+    </form>
+    {% endif %}
     <div class="live-status" hidden>{% include "sms_app/_status.html" with sms=sent %}</div>{# never shown: status.js reads this pill to follow TextBee #}
 
     <div class="actions">

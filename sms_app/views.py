@@ -1,11 +1,14 @@
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from .forms import GSM_CHARS, MAX_LENGTH, UNICODE_MAX_LENGTH, SmsForm
-from .models import SmsMessage
+from .forms import GSM_CHARS, MAX_LENGTH, UNICODE_MAX_LENGTH, ContactForm, SmsForm, normalize_mobile
+from .models import Contact, SmsMessage
 from .sms_provider import SmsError, find_batch_id, send_sms
 from .tracking import refresh_statuses
 
@@ -36,8 +39,14 @@ def send_sms_view(request):
     else:
         sent_id = request.session.pop("sent_id", None)
         sent = SmsMessage.objects.filter(pk=sent_id).first() if sent_id else None
-        # "Send another" keeps the last number filled in
-        form = SmsForm(initial={"recipient": sent.display_recipient[4:] if sent else ""})
+        # "Send another" keeps the last number filled in; a contact's Send link (?to=) fills in theirs
+        to = sent.display_recipient[4:] if sent else ""
+        if not sent and request.GET.get("to"):
+            try:
+                to = Contact(phone=normalize_mobile(request.GET["to"])).local_phone
+            except ValidationError:  # a bad link just leaves the box empty
+                to = ""
+        form = SmsForm(initial={"recipient": to})
     return render(
         request,
         "sms_app/send.html",
@@ -45,6 +54,8 @@ def send_sms_view(request):
             "form": form,
             "sent": sent,
             "send_error": send_error,
+            "contacts": Contact.objects.all(),
+            "sent_contact": Contact.objects.filter(phone=sent.recipient).first() if sent else None,
             # Same limits as the server-side form, so the live browser checks match exactly
             "limits": {"max": MAX_LENGTH, "unicodeMax": UNICODE_MAX_LENGTH, "gsm": "".join(sorted(GSM_CHARS))},
         },
@@ -86,6 +97,7 @@ def history_view(request):
             digits = "".join(c for c in query if c in "0123456789").lstrip("0")
             if digits:
                 match |= Q(recipient__contains=digits)
+        match |= Q(recipient__in=Contact.objects.filter(name__icontains=query).values("phone"))
         sms_qs = sms_qs.filter(match)
     filtering = bool(query or status)
     sms_list = list(sms_qs[:50]) if filtering else recent
@@ -102,8 +114,10 @@ def history_view(request):
         open_at = 0
     if open_at is None:
         open_at = next((i for i, msgs in enumerate(groups) if msgs[0].is_tracking), None)
+    saved = {c.phone: c for c in Contact.objects.filter(phone__in=grouped)}
     threads = [
-        {"latest": msgs[0], "messages": msgs[::-1], "open": i == open_at}  # messages oldest first, like a chat
+        # messages oldest first, like a chat
+        {"latest": msgs[0], "messages": msgs[::-1], "open": i == open_at, "contact": saved.get(msgs[0].recipient)}
         for i, msgs in enumerate(groups)
     ]
     return render(
@@ -130,3 +144,42 @@ def status_view(request):
     return JsonResponse(
         {str(m.pk): render_to_string("sms_app/_status.html", {"sms": m}) for m in messages}
     )
+
+
+def contacts_view(request, pk=None):
+    """List, search and add contacts; with pk, the same page edits that contact."""
+    editing = get_object_or_404(Contact, pk=pk) if pk else None
+    if request.method == "POST":
+        form = ContactForm(request.POST, instance=editing)
+        quick = request.headers.get("X-Quick-Save")  # "Save as contact" in the pop-up after sending
+        if form.is_valid():
+            contact = form.save()
+            if quick:
+                return JsonResponse({"name": contact.name, "local": contact.local_phone, "initials": contact.initials})
+            messages.success(request, f"{'Updated' if editing else 'Saved'} {contact.name}.")
+            return redirect("contacts")  # Post/Redirect/Get
+        if quick:
+            return JsonResponse({"errors": form.errors}, status=400)
+    else:
+        form = ContactForm(instance=editing)
+    query = request.GET.get("q", "").strip()[:100]
+    contacts = Contact.objects.all()
+    if query:
+        match = Q(name__icontains=query)
+        digits = "".join(c for c in query if c.isascii() and c.isdigit()).lstrip("0")
+        if digits and not any(c.isalpha() for c in query):
+            match |= Q(phone__contains=digits)
+        contacts = contacts.filter(match)
+    return render(
+        request,
+        "sms_app/contacts.html",
+        {"form": form, "editing": editing, "contacts": contacts, "query": query, "any_contacts": Contact.objects.exists()},
+    )
+
+
+@require_POST
+def contact_delete_view(request, pk):
+    contact = get_object_or_404(Contact, pk=pk)
+    contact.delete()  # messages keep their own number, so history is untouched
+    messages.success(request, f"Deleted {contact.name}. Their messages stay in History.")
+    return redirect("contacts")

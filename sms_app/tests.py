@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
-from .models import SmsMessage
+from .models import Contact, SmsMessage
 from .sms_provider import SmsError
 
 VALID = {"recipient": "09171234567", "message": "Hello from Django"}
@@ -381,3 +381,86 @@ class DeliveryTrackingTests(TestCase):
             pill = self.client.get(f"/status/?ids={sms.pk}").json()[str(sms.pk)]
         self.assertIn('data-state="failed"', pill)
         self.assertIn("No load.", pill)
+
+
+@patch("sms_app.tracking.fetch_sent_messages", return_value=[])  # never call TextBee from tests
+class ContactTests(TestCase):
+    def add(self, name="Juan dela Cruz", phone="0917 123 4567"):
+        return self.client.post("/contacts/", {"name": name, "phone": phone}, follow=True)
+
+    def test_add_contact_normalizes_number(self, _):
+        response = self.add(phone="+63 917-123-4567")
+        self.assertContains(response, "Saved Juan dela Cruz.")
+        self.assertEqual(Contact.objects.get().phone, "+639171234567")
+
+    def test_invalid_number_and_empty_name_rejected(self, _):
+        self.assertContains(self.add(phone="12345"), "Invalid phone number")
+        self.assertContains(self.add(name="   "), "Please enter a name")
+        self.assertFalse(Contact.objects.exists())
+
+    def test_duplicate_number_rejected(self, _):
+        self.add()
+        self.assertContains(self.add(name="Someone else", phone="09171234567"), "You already saved this number")
+        self.assertEqual(Contact.objects.count(), 1)
+
+    def test_edit_contact(self, _):
+        self.add()
+        c = Contact.objects.get()
+        self.assertContains(self.client.get(f"/contacts/{c.pk}/edit/"), 'value="917 123 4567"')
+        response = self.client.post(f"/contacts/{c.pk}/edit/", {"name": "Juan C.", "phone": "9181234567"}, follow=True)
+        self.assertContains(response, "Updated Juan C.")
+        c.refresh_from_db()
+        self.assertEqual((c.name, c.phone), ("Juan C.", "+639181234567"))
+
+    def test_delete_contact_keeps_messages(self, _):
+        self.add()
+        SmsMessage.objects.create(recipient="+639171234567", message="Hi", status="failed")
+        c = Contact.objects.get()
+        self.assertEqual(self.client.get(f"/contacts/{c.pk}/delete/").status_code, 405)  # never on a plain link
+        self.client.post(f"/contacts/{c.pk}/delete/")
+        self.assertFalse(Contact.objects.exists())
+        self.assertEqual(SmsMessage.objects.count(), 1)
+
+    def test_search_contacts(self, _):
+        self.add(name="Pedro Reyes")  # not "Juan dela Cruz": that is the form's placeholder text
+        self.add(name="Maria Santos", phone="9998887777")
+        response = self.client.get("/contacts/?q=maria")
+        self.assertContains(response, "Maria Santos")
+        self.assertNotContains(response, "Pedro Reyes")
+        self.assertContains(self.client.get("/contacts/?q=0917"), "Pedro Reyes")
+
+    def test_history_shows_name_and_searches_by_it(self, _):
+        self.add()
+        SmsMessage.objects.create(recipient="+639171234567", message="Hello", status="failed")
+        self.assertContains(self.client.get("/history/"), "Juan dela Cruz")
+        self.assertContains(self.client.get("/history/?q=juan"), "Hello")
+
+    def test_send_page_offers_contacts_and_prefills_from_link(self, _):
+        self.add()
+        self.assertContains(self.client.get("/"), "Juan dela Cruz · 917 123 4567")
+        self.assertContains(self.client.get("/?to=639171234567"), 'value="917 123 4567"')
+        self.assertNotContains(self.client.get("/?to=abc"), 'value="abc"')
+
+    def test_quick_save_from_sent_popup(self, _):
+        data = {"name": "Ana", "phone": "+63 917 123 4567"}  # what the pop-up's hidden field posts
+        response = self.client.post("/contacts/", data, HTTP_X_QUICK_SAVE="1")
+        self.assertEqual(response.json(), {"name": "Ana", "local": "917 123 4567", "initials": "A"})
+        again = self.client.post("/contacts/", data, HTTP_X_QUICK_SAVE="1")
+        self.assertEqual(again.status_code, 400)
+        self.assertIn("You already saved this number", again.json()["errors"]["phone"][0])
+
+    @override_settings(TEXTBEE_API_KEY="test-key", TEXTBEE_DEVICE_ID="test-device")
+    @patch("sms_app.views.send_sms", return_value={"data": {"success": True}})
+    def test_sent_popup_offers_save_only_for_new_numbers(self, _send, _fetch):
+        sent = self.client.post("/", VALID, follow=True)
+        self.assertContains(sent, 'class="quick-save"')
+        self.add()
+        sent = self.client.post("/", VALID, follow=True)
+        self.assertNotContains(sent, 'class="quick-save"')
+        self.assertContains(sent, "<dd>Juan dela Cruz</dd>")
+
+    def test_history_offers_save_only_for_unsaved_numbers(self, _):
+        SmsMessage.objects.create(recipient="+639171234567", message="Hi", status="failed")
+        self.assertContains(self.client.get("/history/"), 'class="quick-save thread-save"')
+        self.add()
+        self.assertNotContains(self.client.get("/history/"), 'class="quick-save thread-save"')

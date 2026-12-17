@@ -24,7 +24,7 @@
         // Where we came from: the Navigation API knows back/forward too; the referrer covers other browsers
         var from = (window.navigation && navigation.activation && navigation.activation.from && navigation.activation.from.url) || document.referrer;
         var fromPath = from && new URL(from).origin === location.origin ? new URL(from).pathname : null;
-        var tabs = ["{% url 'send_sms' %}", "{% url 'history' %}"]; // left to right, as in the header
+        var tabs = ["{% url 'send_sms' %}", "{% url 'history' %}", "{% url 'contacts' %}"]; // left to right, as in the header
         var a = tabs.indexOf(fromPath), b = tabs.indexOf(location.pathname);
         if (!reload && fromPath === location.pathname) root.classList.add("same-page");
         else if (!reload && a > -1 && b > -1) root.classList.add(b > a ? "nav-forward" : "nav-back");
@@ -64,12 +64,13 @@
       <img class="brand-mark" src="{% static 'sms_app/logo.svg' %}" width="34" height="34" alt="">
       <span class="brand-name">Padala</span>
     </a>
-    {% url 'send_sms' as send_url %}{% url 'history' as history_url %}
+    {% url 'send_sms' as send_url %}{% url 'history' as history_url %}{% url 'contacts' as contacts_url %}
     <div class="topbar-end">
       <nav class="segmented" aria-label="Main">
-        {% if request.path == send_url or request.path == history_url %}<span class="seg-pill" aria-hidden="true" style="grid-column: {% if request.path == history_url %}2{% else %}1{% endif %}"></span>{% endif %}
+        {% if request.path == send_url or request.path == history_url or request.path == contacts_url %}<span class="seg-pill" aria-hidden="true" style="grid-column: {% if request.path == history_url %}2{% elif request.path == contacts_url %}3{% else %}1{% endif %}"></span>{% endif %}
         <a href="{{ send_url }}" {% if request.path == send_url %}aria-current="page"{% endif %}><span style="view-transition-name: seg-send">Send</span></a>
         <a href="{{ history_url }}" {% if request.path == history_url %}aria-current="page"{% endif %}><span style="view-transition-name: seg-history">History</span></a>
+        <a href="{{ contacts_url }}" {% if request.path == contacts_url %}aria-current="page"{% endif %}><span style="view-transition-name: seg-contacts">Contacts</span></a>
       </nav>
       <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch theme">
         <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1Z"/><circle cx="17.3" cy="5.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="20.4" cy="9" r=".7" fill="currentColor" stroke="none"/></svg>
