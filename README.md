@@ -9,26 +9,6 @@ Philippine mobile number and a message; the app validates the input, submits it 
 success or error message, and records every attempt in a history page. Saved contacts can be picked when sending
 and show by name in the history.
 
-## Screenshots
-
-| | Light | Dark |
-|---|---|---|
-| **Send** | ![Send page, light mode](docs/screenshots/send-light.png) | ![Send page, dark mode](docs/screenshots/send-dark.png) |
-| **History** (searching "924") | ![History page, light mode](docs/screenshots/history-light.png) | ![History page, dark mode](docs/screenshots/history-dark.png) |
-| **Contacts** | ![Contacts page, light mode](docs/screenshots/contacts-light.png) | ![Contacts page, dark mode](docs/screenshots/contacts-dark.png) |
-
-### Feedback and pop-ups
-
-| | |
-|---|---|
-| ![Contacts menu in the number box](docs/screenshots/picker-open.png)<br>Contacts menu in the number box | ![Contacts menu with no contacts yet](docs/screenshots/picker-empty.png)<br>Contacts menu with no contacts yet |
-| ![Inline errors: wrong number, empty message](docs/screenshots/feedback-errors.png)<br>Inline errors: wrong number, empty message | ![Character counter turns amber near the limit](docs/screenshots/feedback-counter.png)<br>Character counter turns amber near the limit |
-| ![Pop-up: delivered, with Save contact](docs/screenshots/popup-delivered.png)<br>Pop-up: delivered, with Save contact | ![Pop-up: sent by the phone, waiting for the network](docs/screenshots/popup-pending.png)<br>Pop-up: sent by the phone, waiting for the network |
-| ![Pop-up: failed, with the phone's reason and Try again](docs/screenshots/popup-failed.png)<br>Pop-up: failed, with the phone's reason and Try again | ![History: failed message with its reason, Save contact](docs/screenshots/history-failed-save.png)<br>History: failed message with its reason, Save contact |
-| ![Contacts: saved confirmation](docs/screenshots/contacts-saved.png)<br>Contacts: saved confirmation | ![Contacts: a number saved twice is refused](docs/screenshots/contacts-duplicate.png)<br>Contacts: a number saved twice is refused |
-| ![Contacts: delete asks first](docs/screenshots/contacts-delete-confirm.png)<br>Contacts: delete asks first | ![Contacts: deleted, messages kept](docs/screenshots/contacts-deleted.png)<br>Contacts: deleted, messages kept |
-
-_Screenshots use made-up sample numbers, not real recipients._
 
 ## Member and responsibilities
 

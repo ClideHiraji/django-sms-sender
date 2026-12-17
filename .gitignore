@@ -15,5 +15,5 @@ staticfiles/
 .DS_Store
 Thumbs.db
 
-# Project documents live in Google Drive, not in the repo
-docs/*.pdf
+# Documentation and screenshots live in Google Drive, not in the repo
+docs/
