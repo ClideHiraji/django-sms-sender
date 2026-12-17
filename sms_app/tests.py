@@ -437,7 +437,7 @@ class ContactTests(TestCase):
 
     def test_send_page_offers_contacts_and_prefills_from_link(self, _):
         self.add()
-        self.assertContains(self.client.get("/"), "Juan dela Cruz · 917 123 4567")
+        self.assertContains(self.client.get("/"), '<option value="917 123 4567"><span class="pick-name">Juan dela Cruz</span>')
         self.assertContains(self.client.get("/?to=639171234567"), 'value="917 123 4567"')
         self.assertNotContains(self.client.get("/?to=abc"), 'value="abc"')
 
@@ -470,3 +470,8 @@ class ContactTests(TestCase):
                                         provider_status="failed", provider_detail="Invalid number or no load.")
         session = self.client.session; session["sent_id"] = sms.pk; session.save()
         self.assertContains(self.client.get("/"), 'class="sent-reason">Invalid number or no load.</span>')
+
+    def test_send_page_picker_without_contacts_links_to_add(self, _):
+        page = self.client.get("/")
+        self.assertContains(page, 'id="contact-pick"')
+        self.assertContains(page, "No contacts yet")

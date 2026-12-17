@@ -19,21 +19,17 @@
       {% csrf_token %}
 
       <div class="field {% if form.recipient.errors %}has-error{% endif %}" id="recipient-field">
-        <div class="field-label-row">
-          <label class="field-label" for="{{ form.recipient.id_for_label }}">To</label>
-          {% if contacts %}
-          <label class="contact-pick" hidden>
-            <span class="visually-hidden">Pick a saved contact</span>
-            <select id="contact-pick">
-              <option value="">Contacts</option>
-              {% for c in contacts %}<option value="{{ c.local_phone }}">{{ c.name }} · {{ c.local_phone }}</option>{% endfor %}
-            </select>
-          </label>
-          {% endif %}
-        </div>
-        <div class="control {% if form.recipient.errors %}is-invalid{% endif %}">
+        <label class="field-label" for="{{ form.recipient.id_for_label }}">To</label>
+                      <div class="control {% if form.recipient.errors %}is-invalid{% endif %}">
           <span class="prefix" aria-hidden="true">+63</span>
           {{ form.recipient }}
+          <label class="contact-pick" title="Contacts" hidden>
+            <span class="visually-hidden">Pick a saved contact</span>
+            <select id="contact-pick" data-add-url="{% url 'contacts' %}">
+              <option value="">Contacts</option>
+              {% for c in contacts %}<option value="{{ c.local_phone }}"><span class="pick-name">{{ c.name }}</span><span class="pick-sep"> · </span><span class="pick-num">{{ c.local_phone }}</span></option>{% empty %}<option value="add" class="pick-add"><span class="pick-name">No contacts yet</span><span class="pick-sep"> · </span><span class="pick-num">Add one</span></option>{% endfor %}
+            </select>
+          </label>
         </div>
         <div class="slot">
           <p class="hint" id="recipient-hint">Mobile number after +63: 10 digits starting with 9</p>

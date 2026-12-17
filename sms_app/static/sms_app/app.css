@@ -1014,23 +1014,76 @@ textarea.input {
 .empty-note { margin: 8px 0 0; color: var(--ink-2); font-size: .9375rem; text-align: center; }
 
 /* Send form: a quiet "Contacts" menu beside the To label fills in a saved number */
-.field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Contacts button inside the number box: a round person icon at its right end */
+/* Contacts button inside the number box: a filled teal chip with an address-book icon, so it reads as a button */
+.contact-pick { position: relative; display: grid; place-items: center; padding: 0 7px 0 4px; }
 .contact-pick select {
-  max-width: 220px;
-  min-height: 32px;
-  padding: 0 28px 0 12px;
+  width: 40px;
+  height: 36px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
-  color: var(--ink);
+  border-radius: 11px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  color: transparent; /* icon only: the "Contacts" text stays for screen readers and the tooltip */
   font: inherit;
-  font-size: .8125rem;
-  font-weight: 500;
+  font-size: 0;
   appearance: none;
   cursor: pointer;
+  transition: background-color var(--t1) var(--ease-out), box-shadow var(--t1) var(--ease-out), scale var(--t1) var(--ease-out);
 }
-.contact-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The icon is drawn over the button in the accent colour (a mask follows light/dark); clicks pass through to the select */
+.contact-pick::after {
+  content: "";
+  position: absolute;
+  inset: 0 7px 0 4px;
+  margin: auto;
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='14' height='18' rx='2.5'/%3E%3Ccircle cx='11' cy='10' r='2.6'/%3E%3Cpath d='M7 17c.6-2 2.1-3 4-3s3.4 1 4 3'/%3E%3Cpath d='M18 7h2M18 12h2M18 17h2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='14' height='18' rx='2.5'/%3E%3Ccircle cx='11' cy='10' r='2.6'/%3E%3Cpath d='M7 17c.6-2 2.1-3 4-3s3.4 1 4 3'/%3E%3Cpath d='M18 7h2M18 12h2M18 17h2'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+.contact-pick select:hover, .contact-pick select:open {
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--accent-soft));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.contact-pick select:active { scale: .94; }
+.contact-pick option { color: var(--ink); font-size: .875rem; } /* the list itself keeps readable text */
+.contact-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+/* The open list in the app's style, where the browser allows styling it (Chrome/Edge 135+). Others keep their own list. */
+@supports (appearance: base-select) {
+  .contact-pick select, .contact-pick select::picker(select) { appearance: base-select; }
+  .contact-pick select::picker-icon { display: none; } /* the person icon is the button */
+  .contact-pick select::picker(select) {
+    min-width: 240px;
+    max-height: min(320px, 60vh);
+    margin-top: 8px;
+    padding: 6px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 18px 44px -12px rgb(0 0 0 / .3);
+    position-area: block-end span-inline-start; /* opens under the button, lined up with its right edge */
+    opacity: 1;
+    transform: none;
+    transform-origin: top right;
+    transition: opacity 140ms var(--ease-out), transform 260ms var(--ease-out), overlay 260ms allow-discrete, display 260ms allow-discrete;
+  }
+  @starting-style { .contact-pick select:open::picker(select) { opacity: 0; transform: translateY(-4px) scale(.97); } }
+  .contact-pick select:not(:open)::picker(select) { opacity: 0; transform: translateY(-4px) scale(.97); }
+  .contact-pick option { display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: .875rem; cursor: pointer; }
+  .contact-pick option[value=""] { display: none; } /* "Contacts" is the button label, not a choice */
+  .contact-pick option:hover, .contact-pick option:focus-visible { background: var(--accent-soft); outline: none; }
+  .contact-pick option::checkmark { display: none; }
+  .pick-name { font-weight: 600; }
+  .pick-sep { display: none; }
+  .pick-add .pick-num { color: var(--accent); font-weight: 600; }
+  .pick-num { margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+}
 
 /* Pop-up after sending: offer to save a new number as a contact */
 .quick-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; }
@@ -1057,7 +1110,6 @@ textarea.input {
 @media (max-width: 560px) {
   .topbar { gap: 8px; }
   .segmented a { padding: 0 12px; } /* three tabs, the logo and the theme button share a 375px phone */
-  .contact-pick select { max-width: 170px; }
   .contact-fields { grid-template-columns: 1fr; }
   .contact-row { grid-template-columns: auto 1fr; padding-left: 12px; }
   .contact-row-actions { grid-column: 1 / -1; justify-content: flex-end; }

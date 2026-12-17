@@ -121,10 +121,11 @@
     pick.closest("label").hidden = false; // no JS, no picker: the field still takes a typed number
     pick.addEventListener("change", () => {
       if (!pick.value) return;
+      if (pick.value === "add") { location.href = pick.dataset.addUrl; return; } // no contacts yet: go add one
       phone.value = pick.value;
       checkPhone(true);
       pick.value = "";
-      box.focus();
+      setTimeout(() => box.focus()); // after the list closes, which hands focus back to the menu button
     });
   }
 
@@ -206,7 +207,13 @@
           saved.setAttribute("role", "status");
           quick.replaceWith(saved);
           dialog.querySelector(".receipt dd").textContent = d.name;
-          if (pick) pick.add(new Option(`${d.name} · ${d.local}`, d.local));
+          if (pick) {
+            const opt = new Option("", d.local); // same name / number parts as the server-rendered options
+            [["pick-name", d.name], ["pick-sep", " · "], ["pick-num", d.local]].forEach(([c, t]) =>
+              opt.append(Object.assign(document.createElement("span"), { className: c, textContent: t })));
+            pick.querySelector('[value="add"]')?.remove(); // the first contact replaces "No contacts yet"
+            pick.add(opt);
+          }
         })
         .catch(() => { msg.textContent = "Couldn't save the contact. Try again."; });
     });
