@@ -692,7 +692,7 @@ textarea.input {
 /* The grey contact placeholder from iOS */
 .thread-avatar {
   display: grid;
-  place-items: end center;
+  place-items: center;
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -700,8 +700,23 @@ textarea.input {
   background: linear-gradient(180deg, #a9aeb8, #858a94);
   color: #fff;
 }
-.thread-avatar svg { width: 32px; height: 32px; margin-bottom: -3px; }
-:root[data-theme="dark"] .thread-avatar { background: linear-gradient(180deg, #6e737c, #4b4f57); }
+/* Each number gets its own tint, picked by its last digit from the brand's teal-to-indigo range, and shows its
+   last two digits: rows tell apart at a glance without a stock "person" icon */
+.thread-avatar {
+  --tint: calc(165 + var(--d, 0) * 10);
+  background: linear-gradient(160deg, oklch(.93 .05 var(--tint)), oklch(.84 .08 var(--tint)));
+  color: oklch(.36 .09 var(--tint));
+  box-shadow: inset 0 0 0 1px oklch(.5 .08 var(--tint) / .12);
+  font-size: .9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+:root[data-theme="dark"] .thread-avatar {
+  background: linear-gradient(160deg, oklch(.42 .08 var(--tint)), oklch(.3 .07 var(--tint)));
+  color: oklch(.92 .06 var(--tint));
+  box-shadow: inset 0 0 0 1px oklch(.8 .08 var(--tint) / .14);
+}
 
 .thread-main { display: grid; gap: 1px; min-width: 0; }
 /* The preview line folds away instead of popping, so the number glides rather than jumps */
@@ -819,12 +834,27 @@ textarea.input {
 
 
 .notice {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
   margin: 0 0 8px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink-2);
   font-size: .875rem;
+}
+/* a small amber light says "heads up" without painting the whole box beige */
+.notice::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #eea434;
+  box-shadow: 0 0 0 3px rgb(238 164 52 / .22);
+  transform: translateY(-1px);
 }
 
 :root[data-theme="dark"] .status.ok { color: var(--accent); }
@@ -939,13 +969,13 @@ textarea.input {
 :root {
   --brand-grad: linear-gradient(135deg, #1b3a5c 0%, #0e5a63 60%, #0b8a76 100%);
   --bg: #eef2f2;
-  --glass: color-mix(in srgb, #ffffff 72%, transparent);
-  --glass-edge: rgb(255 255 255 / .7);
-  --glass-line: rgb(20 40 50 / .07);
-  --shadow: 0 1px 1px rgb(14 40 50 / .04), 0 2px 6px rgb(14 40 50 / .04), 0 24px 60px -24px rgb(14 50 60 / .28);
-  --aurora-1: rgb(11 138 118 / .22);
-  --aurora-2: rgb(27 58 92 / .16);
-  --aurora-3: rgb(127 240 214 / .22);
+  --glass: color-mix(in srgb, #ffffff 82%, transparent);
+  --glass-edge: rgb(255 255 255 / .9);
+  --glass-line: rgb(20 40 50 / .09);
+  --shadow: 0 1px 1px rgb(14 40 50 / .05), 0 3px 8px rgb(14 40 50 / .05), 0 28px 64px -24px rgb(14 50 60 / .34);
+  --aurora-1: rgb(11 138 118 / .34);
+  --aurora-2: rgb(27 58 92 / .26);
+  --aurora-3: rgb(127 240 214 / .34);
 }
 :root[data-theme="dark"] {
   --bg: #070b10;
@@ -956,7 +986,7 @@ textarea.input {
   --shadow: 0 1px 1px rgb(0 0 0 / .3), 0 24px 60px -20px rgb(0 0 0 / .7);
   --aurora-1: rgb(11 138 118 / .38);
   --aurora-2: rgb(40 80 150 / .34);
-  --aurora-3: rgb(127 240 214 / .12);
+  --aurora-3: rgb(127 240 214 / .2);
 }
 /* The aurora sits on its own fixed layer: scrolling moves the page over it without repainting it
    (background-attachment: fixed repaints the whole viewport on every scroll frame) */
@@ -969,7 +999,7 @@ body::before {
   background:
     radial-gradient(60vmax 45vmax at 0% -10%, var(--aurora-1), transparent 60%),
     radial-gradient(55vmax 40vmax at 100% 0%, var(--aurora-2), transparent 60%),
-    radial-gradient(40vmax 30vmax at 50% 110%, var(--aurora-3), transparent 65%),
+    radial-gradient(80vmax 50vmax at 50% 115%, var(--aurora-3), transparent 65%), /* reaches up under short pages */
     var(--bg);
 }
 /* Cards are translucent over the aurora but not blurred: only a smooth gradient sits behind them, so a backdrop

@@ -36,7 +36,7 @@
     <li class="thread-item" style="--vt: t{{ thread.latest.recipient|cut:'+' }}">
       <details class="thread{% if thread.open %} is-initial{% endif %}"{% if thread.open %} open{% endif %}>
         <summary>
-          <span class="thread-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 24c.6-5.2 4.2-8.6 8.5-8.6s7.9 3.4 8.5 8.6z"/></svg></span>
+          <span class="thread-avatar" aria-hidden="true" style="--d: {{ thread.latest.recipient|slice:'-1:' }}">{{ thread.latest.recipient|slice:'-2:' }}</span>
           <span class="thread-main">
             <span class="item-to">{{ thread.latest.display_recipient }}</span>
             <span class="thread-preview">{{ thread.latest.message }}</span>
