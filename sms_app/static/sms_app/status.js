@@ -13,9 +13,10 @@
 
   async function poll() {
     const els = tracking();
-    if (!els.length) return;
+    if (!els.length) { setTimeout(poll, EVERY_MS); return; } // a live search may hide them for a moment
     if (++tries > GIVE_UP_AFTER) {
       document.querySelectorAll("[data-follow-status]").forEach(h => { h.dataset.timedOut = "true"; });
+      running = false;
       return;
     }
     try {
@@ -40,5 +41,11 @@
     setTimeout(poll, EVERY_MS);
   }
 
-  if (tracking().length) setTimeout(poll, 1500);
+  let running = false;
+  function start() {
+    tries = 0;
+    if (!running) { running = true; setTimeout(poll, 500); }
+  }
+  if (tracking().length) start();
+  document.addEventListener("status:track", start); // send.js: a message just went out without a page load
 })();

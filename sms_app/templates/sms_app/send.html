@@ -2,53 +2,9 @@
 {% load static %}
 {% block title %}Send SMS{% endblock %}
 {% block content %}
-<section class="panel" aria-labelledby="{% if sent %}sent-title{% else %}compose-title{% endif %}">
+<section class="panel" aria-labelledby="compose-title">
 
-  {% if sent %}
-  {# One screen, four outcomes. data-state follows TextBee's status (status.js updates it); CSS shows the matching parts. #}
-  <div class="sent" id="sent-state" data-follow-status data-state="{{ sent.state }}">
-    <div class="sent-head" aria-live="polite">
-      <div data-show="pending submitted" class="sent-icon"><span class="ring" aria-hidden="true"></span></div>
-      <svg data-show="delivered" class="sent-icon check" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
-        <circle cx="36" cy="36" r="36"/>
-        <path d="M24 37.5 32 45l16-18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <svg data-show="sent" class="sent-icon plane" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
-        <circle cx="36" cy="36" r="36"/>
-        <g transform="translate(22 22) scale(1.17)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></g>
-      </svg>
-      <svg data-show="failed" class="sent-icon cross" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
-        <circle cx="36" cy="36" r="36"/>
-        <path d="M27 27l18 18M45 27 27 45" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
-      </svg>
-
-      <h1 class="panel-title" id="sent-title" tabindex="-1">
-        <span data-show="pending submitted">Sending…</span>
-        <span data-show="sent">Sent by your phone</span>
-        <span data-show="delivered">Message delivered</span>
-        <span data-show="failed">Message failed</span>
-      </h1>
-      <p class="panel-sub">
-        <span data-show="pending submitted">Your message was submitted to the SMS provider. Waiting for your TextBee phone to send it to <strong>{{ sent.display_recipient }}</strong>.</span>
-        <span data-show="sent">It left your phone for <strong>{{ sent.display_recipient }}</strong>. Waiting for the network to confirm it arrived.</span>
-        <span data-show="delivered">It reached <strong>{{ sent.display_recipient }}</strong>.</span>
-        <span data-show="failed">Your phone couldn't send it to <strong>{{ sent.display_recipient }}</strong>.</span>
-      </p>
-      <p class="fine still" data-show="pending submitted sent">Still waiting after 3 minutes. Your phone may be offline. Check History later for the final status.</p>
-    </div>
-
-    <p class="bubble">{{ sent.message }}</p>
-    <div class="live-status">{% include "sms_app/_status.html" with sms=sent %}</div>
-
-    <div class="actions">
-      <a class="btn btn-quiet" href="{% url 'history' %}?new={{ sent.pk }}">View history</a>
-      <a class="btn btn-primary" href="{% url 'send_sms' %}" id="send-another" data-show="pending submitted sent delivered">Send another</a>
-      <a class="btn btn-primary" href="{% url 'send_sms' %}" id="try-again" data-show="failed" data-message="{{ sent.message }}">Try again</a>
-    </div>
-  </div>
-  {% endif %}
-
-  <div id="compose" {% if sent %}hidden{% endif %}>
+  <div id="compose">
     <h1 class="panel-title" id="compose-title">New message</h1>
     <p class="panel-sub">Send a text to any Philippine mobile number.</p>
 
@@ -102,6 +58,57 @@
     </form>
   </div>
 </section>
+  {% if sent %}
+  {# A pop-up over the compose form. Open (in place) without JS; send.js turns it into a modal. #}
+  <dialog class="sent-dialog" id="sent-dialog" open aria-labelledby="sent-title">
+  {# One screen, four outcomes. data-state follows TextBee's status (status.js updates it); CSS shows the matching parts. #}
+  <div class="sent" id="sent-state" data-follow-status data-state="{{ sent.state }}">
+    <div class="sent-head" aria-live="polite">
+      <div data-show="pending submitted" class="sent-icon"><span class="ring" aria-hidden="true"></span></div>
+      <svg data-show="delivered" class="sent-icon check" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r="36"/>
+        <circle class="burst" cx="36" cy="36" r="35"/>
+        <path d="M24 37.5 32 45l16-18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg data-show="sent" class="sent-icon plane" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r="36"/>
+        <g transform="translate(22 22) scale(1.17)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></g>
+      </svg>
+      <svg data-show="failed" class="sent-icon cross" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r="36"/>
+        <path d="M27 27l18 18M45 27 27 45" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+
+      <h1 class="panel-title" id="sent-title" tabindex="-1">
+        <span data-show="pending submitted">Sending…</span>
+        <span data-show="sent">Sent by your phone</span>
+        <span data-show="delivered">Message delivered</span>
+        <span data-show="failed">Message failed</span>
+      </h1>
+      <p class="panel-sub">
+        <span data-show="pending submitted">Waiting for your TextBee phone to send it.</span>
+        <span data-show="sent">Waiting for the network to confirm it arrived.</span>
+      </p>
+      <p class="fine still" data-show="pending submitted sent">Still waiting after 3 minutes. Your phone may be offline. Check History later for the final status.</p>
+    </div>
+
+    <dl class="receipt">
+      <div><dt>To</dt><dd>{{ sent.display_recipient }}</dd></div>
+      <div><dt>Time</dt><dd><time datetime="{{ sent.created_at|date:'c' }}">{{ sent.created_at|date:"g:i A" }}</time></dd></div>
+      <div><dt>Length</dt><dd>{{ sent.message|length }} character{{ sent.message|length|pluralize }}</dd></div>
+    </dl>
+
+    <p class="bubble">{{ sent.message }}</p>
+    <div class="live-status" hidden>{% include "sms_app/_status.html" with sms=sent %}</div>{# never shown: status.js reads this pill to follow TextBee #}
+
+    <div class="actions">
+      <a class="btn btn-quiet" href="{% url 'history' %}?new={{ sent.pk }}">View history</a>
+      <a class="btn btn-primary" href="{% url 'send_sms' %}" id="send-another" data-show="pending submitted sent delivered">Send another</a>
+      <a class="btn btn-primary" href="{% url 'send_sms' %}" id="try-again" data-show="failed" data-message="{{ sent.message }}">Try again</a>
+    </div>
+  </div>
+  </dialog>
+  {% endif %}
 {{ limits|json_script:"sms-limits" }}
 <template id="error-icon">{% include "sms_app/_error_icon.html" %}</template>
 {% endblock %}

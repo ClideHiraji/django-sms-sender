@@ -23,17 +23,18 @@
     </label>
     <nav class="filters" aria-label="Filter by status">
       {% for key, label in filters %}
-      <a href="?{% if query %}q={{ query|urlencode }}{% if key %}&amp;{% endif %}{% endif %}{% if key %}status={{ key }}{% endif %}"{% if status == key %} aria-current="true"{% endif %}>{{ label }}</a>
+      <a href="?{% if query %}q={{ query|urlencode }}{% if key %}&amp;{% endif %}{% endif %}{% if key %}status={{ key }}{% endif %}"{% if status == key %} aria-current="true"{% endif %}><span>{{ label }}</span></a>
       {% endfor %}
     </nav>
   </form>
   {% endif %}
 
+  <div id="results">{# live search swaps this block #}
   {% if threads %}
   <ol class="threads">
     {% for thread in threads %}
-    <li class="thread-item" style="--i: {{ forloop.counter0 }}">
-      <details class="thread" name="thread"{% if thread.open %} open{% endif %}>
+    <li class="thread-item" style="--vt: t{{ thread.latest.recipient|cut:'+' }}">
+      <details class="thread{% if thread.open %} is-initial{% endif %}"{% if thread.open %} open{% endif %}>
         <summary>
           <span class="thread-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 24c.6-5.2 4.2-8.6 8.5-8.6s7.9 3.4 8.5 8.6z"/></svg></span>
           <span class="thread-main">
@@ -48,7 +49,7 @@
         </summary>
         <ol class="chat" aria-label="Messages to {{ thread.latest.display_recipient }}">
           {% for sms in thread.messages %}
-          <li class="chat-msg{% if sms.state == 'failed' %} is-failed{% endif %}{% if highlight == sms.pk|stringformat:'s' %} is-new{% endif %}" style="--j: {{ forloop.counter0 }}">
+          <li class="chat-msg{% if sms.state == 'failed' %} is-failed{% endif %}{% if highlight == sms.pk|stringformat:'s' %} is-new{% endif %}" style="--j: {{ forloop.revcounter0 }}">
             <p class="chat-bubble">{{ sms.message }}</p>
             <div class="chat-foot">
               <time datetime="{{ sms.created_at|date:'c' }}" title="{{ sms.created_at|date:'M j, Y g:i A' }}">{{ sms.created_at|date:"M j, g:i A" }}</time>
@@ -65,7 +66,7 @@
   <div class="empty">
     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <p>No messages match{% if query %} “{{ query }}”{% endif %}.</p>
-    <a class="btn btn-quiet" href="{% url 'history' %}">Show all messages</a>
+    <a class="btn btn-quiet" href="{% url 'history' %}" data-reset>Show all messages</a>
   </div>
   {% else %}
   <div class="empty">
@@ -74,6 +75,7 @@
     <a class="btn btn-primary" href="{% url 'send_sms' %}">Send your first message</a>
   </div>
   {% endif %}
+  </div>
 </section>
 {% endblock %}
 
@@ -82,9 +84,95 @@
 <script>
   // Open threads start at the newest message (the bottom), like a chat app
   function toBottom(thread) { var chat = thread.querySelector(".chat"); if (chat) chat.scrollTop = chat.scrollHeight; }
-  document.querySelectorAll(".thread").forEach(function (t) {
+  document.querySelectorAll(".thread[open]").forEach(toBottom);
+  // toggle doesn't bubble; listen in the capture phase so threads swapped in by live search are covered too
+  document.addEventListener("toggle", function (e) {
+    var t = e.target;
+    if (!t.matches || !t.matches(".thread")) return;
     if (t.open) toBottom(t);
-    t.addEventListener("toggle", function () { if (t.open) toBottom(t); });
-  });
+    else t.classList.remove("is-initial"); // once you've closed it, reopening animates like any other thread
+  }, true);
+
+  // Live search and filters: results follow the box and the capsules, no page reload.
+  // Without JS the form submits and the capsules are plain links, as before.
+  var form = document.querySelector(".history-tools");
+  if (form) {
+    var q = form.querySelector('input[name="q"]'), timer, pending;
+    // One highlight that slides between capsules, like the Send/History pill
+    var caps = form.querySelector(".filters");
+    function placePill() {
+      var a = caps.querySelector("a[aria-current]");
+      if (!a) return;
+      caps.style.setProperty("--pill-x", a.offsetLeft + "px");
+      caps.style.setProperty("--pill-w", a.offsetWidth + "px");
+      // On narrow phones the capsules scroll sideways: bring the chosen one to the middle so the pill lands in view
+      caps.scrollTo({ left: a.offsetLeft - (caps.clientWidth - a.offsetWidth) / 2, behavior: caps.classList.contains("pill-ready") ? "smooth" : "instant" });
+    }
+    placePill();
+    caps.classList.add("has-pill");
+    requestAnimationFrame(function () { caps.classList.add("pill-ready"); }); // slide only after it's in place
+    new ResizeObserver(placePill).observe(caps);
+    var status = (form.querySelector('input[name="status"]') || {}).value || "";
+    function search() {
+      var params = new URLSearchParams();
+      if (q.value.trim()) params.set("q", q.value.trim());
+      if (status) params.set("status", status);
+      var url = params.toString() ? "?" + params : location.pathname;
+      if (pending) pending.abort(); // only the latest keystroke's answer may land
+      pending = new AbortController();
+      fetch(url, { headers: { "X-Live-Search": "1" }, signal: pending.signal })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, "text/html");
+          var swap = function () {
+            var results = doc.getElementById("results");
+            results.classList.add("swapped"); // lets an open thread in the new results play its message rise
+            document.getElementById("results").replaceWith(results);
+            // Update the capsules in place (links carry the query) instead of swapping them, so a tapped capsule's
+            // highlight finishes its own transition rather than snapping when new elements arrive
+            var fresh = doc.querySelectorAll(".filters a");
+            form.querySelectorAll(".filters a").forEach(function (a, i) {
+              a.href = fresh[i].getAttribute("href");
+              if (fresh[i].hasAttribute("aria-current")) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+            });
+            placePill();
+            history.replaceState(null, "", url);
+            document.querySelectorAll(".thread[open]").forEach(toBottom);
+          };
+          // Rows that stay glide to their new place, new ones scale in, dropped ones fade out (CSS: .vt-list)
+          var root = document.documentElement;
+          if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            root.classList.add("vt-list");
+            var panel = document.querySelector(".panel"), from = panel.offsetHeight;
+            document.startViewTransition(function () {
+              swap();
+              // The card stays live and grows or shrinks on the rows' own spring, so a row never pokes out of it
+              var to = panel.offsetHeight;
+              // Shrinking waits for dropped rows to finish fading (160ms in CSS), so they never hang below the card
+              if (to !== from) panel.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 600, delay: to < from ? 160 : 0, fill: "backwards", easing: getComputedStyle(root).getPropertyValue("--spring") });
+            }).finished.finally(function () { root.classList.remove("vt-list"); });
+          } else {
+            swap();
+          }
+        })
+        .catch(function () {}); // aborted or offline: the current results stay
+    }
+    q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(search, 200); });
+    form.addEventListener("submit", function (e) { e.preventDefault(); clearTimeout(timer); search(); });
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest(".filters a, [data-reset]");
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // modified clicks still open a new tab
+      e.preventDefault();
+      if (a.hasAttribute("data-reset")) q.value = ""; // "Show all messages" clears the search too
+      status = new URL(a.href).searchParams.get("status") || "";
+      // Mark the capsule now so the tap answers at once; the fetched capsules replace these anyway
+      if (a.closest(".filters")) {
+        form.querySelectorAll(".filters a").forEach(function (x) { if (x === a) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); });
+        placePill();
+      }
+      clearTimeout(timer);
+      search(); // uses what's in the box now, even if typing hasn't paused yet
+    });
+  }
 </script>
 {% endblock %}

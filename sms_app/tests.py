@@ -25,7 +25,7 @@ class SendSmsTests(TestCase):
     def test_valid_input_is_submitted(self, mock_send):
         response = self.post(VALID)
         mock_send.assert_called_once_with("+639171234567", "Hello from Django")
-        self.assertContains(response, "submitted to the SMS provider")
+        self.assertContains(response, "Waiting for your TextBee phone to send it")
         # Never claims delivery up front: the screen starts in the "pending" state and waits for TextBee
         self.assertContains(response, 'data-state="pending"')
         self.assertContains(response, "Sending…")
@@ -120,7 +120,7 @@ class SendSmsTests(TestCase):
     @patch("urllib.request.urlopen")
     def test_non_json_success_body_does_not_crash(self, mock_open):
         mock_open.return_value.__enter__.return_value.read.return_value = b"OK"
-        self.assertContains(self.post(VALID), "submitted to the SMS provider")
+        self.assertContains(self.post(VALID), "Waiting for your TextBee phone to send it")
 
     @patch("sms_app.views.send_sms", return_value={})
     def test_sql_injection_in_message_is_stored_as_plain_text(self, mock_send):
@@ -166,7 +166,7 @@ class SendSmsTests(TestCase):
         self.assertContains(response, "Send your first message")
 
     def test_nav_marks_current_page(self):
-        self.assertContains(self.client.get("/history/"), '<a href="/history/" aria-current="page">History</a>', html=True)
+        self.assertContains(self.client.get("/history/"), '<a href="/history/" aria-current="page"><span style="view-transition-name: seg-history">History</span></a>', html=True)
 
     @patch("sms_app.views.send_sms", side_effect=SmsError("boom"))
     def test_history_shows_attempts(self, _):
@@ -351,6 +351,14 @@ class DeliveryTrackingTests(TestCase):
         self.make()
         with patch("sms_app.tracking.fetch_sent_messages", side_effect=SmsError("down")):
             self.assertContains(self.client.get("/history/"), "Couldn't reach TextBee")
+
+    def test_live_search_skips_textbee(self):
+        self.make()
+        with patch("sms_app.tracking.fetch_sent_messages") as fetch:
+            response = self.client.get("/history/?q=Hel", headers={"X-Live-Search": "1"})
+        fetch.assert_not_called()
+        self.assertContains(response, 'id="results"')
+        self.assertContains(response, "Hello")
 
     def test_status_endpoint_ignores_odd_ids(self):
         response = self.client.get("/status/?ids=%C2%B2,99999999999999999999999,abc")

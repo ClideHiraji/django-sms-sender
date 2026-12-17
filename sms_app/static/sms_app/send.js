@@ -70,7 +70,7 @@
 
   // ---------- Message ----------
 
-  let lastMax = limits.max;
+  let lastMax = messageState().max; // start from the real limit, or a re-rendered emoji message pops on load
 
   function messageState() {
     const text = box.value.trim();
@@ -125,9 +125,9 @@
   });
 
   form.addEventListener("submit", e => {
+    e.preventDefault(); // sent in the background: the result pops up over this form, no page change
     const problems = [checkPhone(true), checkMessage(true)];
     if (problems.some(Boolean)) {
-      e.preventDefault();
       [fields.phone, fields.box].forEach((f, i) => { if (problems[i]) shake(f.input.closest(".control")); });
       (problems[0] ? phone : box).focus();
       return;
@@ -137,6 +137,24 @@
     sendBtn.disabled = true;
     form.setAttribute("aria-busy", "true");
     announce("Sending your message…");
+    const done = () => { sendBtn.classList.remove("is-busy"); sendBtn.disabled = false; form.removeAttribute("aria-busy"); };
+    fetch(form.action, { method: "POST", body: new FormData(form) })
+      .then(r => r.text())
+      .then(html => {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const dialog = doc.getElementById("sent-dialog");
+        if (!dialog) {
+          // Server said no (TextBee error or a failed check): show its page, which keeps what was typed
+          document.open(); document.write(html); document.close();
+          return;
+        }
+        done();
+        box.value = ""; checkMessage(false); grow(); // "Send another" starts from an empty message, same number
+        document.body.append(dialog);
+        openSent(dialog);
+        document.dispatchEvent(new Event("status:track"));
+      })
+      .catch(() => { done(); announce("Couldn't reach the server. Check your connection and try again."); });
   });
 
   // Back/forward cache can restore the page mid-"Sending"
@@ -149,29 +167,26 @@
 
   // ---------- After a successful send ----------
 
-  const sentState = document.getElementById("sent-state");
-  const compose = document.getElementById("compose");
-  if (sentState) {
-    document.getElementById("sent-title").focus({ preventScroll: true });
-    // "Send another" keeps the number; "Try again" (after a failure) keeps the message too
-    const backToCompose = keepMessage => e => {
-      e.preventDefault();
-      const message = e.currentTarget.dataset.message; // read now: currentTarget is gone once the transition runs
-      const swap = () => {
-        sentState.hidden = true;
-        compose.hidden = false;
-        if (keepMessage) { box.value = message; checkMessage(false); grow(); }
-        (keepMessage ? sendBtn : box).focus(); // after unhiding, or focus has nowhere to go
-      };
-      if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        document.startViewTransition(swap);
-      } else {
-        swap();
-      }
-    };
-    document.getElementById("send-another").addEventListener("click", backToCompose(false));
-    document.getElementById("try-again").addEventListener("click", backToCompose(true));
+  // The result pops up as a modal over the form. "Send another" keeps the number; "Try again" keeps the message too.
+  function openSent(dialog) {
+    dialog.removeAttribute("open"); // rendered open for no-JS; reopen as a modal (close() would fire "close" below)
+    dialog.showModal();
+    dialog.querySelector("#sent-title").focus({ preventScroll: true });
+    let keep = null;
+    const dismiss = message => e => { e.preventDefault(); keep = message; dialog.close(); };
+    dialog.querySelector("#send-another").addEventListener("click", dismiss(null));
+    const retry = dialog.querySelector("#try-again");
+    retry.addEventListener("click", dismiss(retry.dataset.message));
+    dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); }); // tap outside the card
+    dialog.addEventListener("close", () => {
+      if (keep !== null) { box.value = keep; checkMessage(false); grow(); }
+      (keep !== null ? sendBtn : box).focus();
+      // gone from the page once its exit animation ends, so the Send tab works normally again
+      setTimeout(() => dialog.remove(), 300);
+    });
   }
+  const serverSent = document.getElementById("sent-dialog");
+  if (serverSent) openSent(serverSent);
 
   // Initial state (also covers values re-rendered after a server-side error)
   if (phone.value) checkPhone(fields.phone.field.classList.contains("has-error"));

@@ -28,6 +28,9 @@
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
   --ease-in: cubic-bezier(.4, 0, 1, 1);
+  /* Apple's default UI spring: damping 1.0 (no overshoot), response 0.4s, sampled over 600ms for linear().
+     Bounce is only for motion a flick started; nothing here is flicked. */
+  --spring: linear(0, 0.082 5%, 0.243 10%, 0.413 15%, 0.562 20%, 0.682 25%, 0.774 30%, 0.841 35%, 0.89 40%, 0.925 45%, 0.949 50%, 0.965 55%, 0.977 60%, 0.984 65%, 0.99 70%, 0.993 75%, 0.995 80%, 0.997 85%, 0.998 90%, 1);
   --t1: 100ms;
   --t2: 180ms;
   --t3: 260ms;
@@ -116,7 +119,9 @@ a { color: var(--accent); text-underline-offset: .2em; }
 }
 
 .segmented {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  isolation: isolate;
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
@@ -133,11 +138,11 @@ a { color: var(--accent); text-underline-offset: .2em; }
   color: var(--ink-2);
   text-decoration: none;
   font-size: .9375rem;
-  font-weight: 550;
+  font-weight: 500;
   transition: color var(--t2) var(--ease-out);
 }
 
-.segmented a:hover { color: var(--ink); }
+@media (hover: hover) { .segmented a:hover { color: var(--ink); } }
 
 .topbar-end { display: flex; align-items: center; gap: 8px; }
 
@@ -154,21 +159,28 @@ a { color: var(--accent); text-underline-offset: .2em; }
   cursor: pointer;
   transition: color var(--t2) var(--ease-out), transform var(--t1) var(--ease-out);
 }
-.theme-toggle:hover { color: var(--ink); }
+@media (hover: hover) { .theme-toggle:hover { color: var(--ink); } }
 .theme-toggle:active { transform: scale(.92); }
 .theme-toggle svg { grid-area: 1 / 1; transition: transform var(--t3) var(--ease-spring), opacity var(--t2) var(--ease-out); }
 /* Shows the current mode: sun in light, moon in dark */
 .theme-toggle .moon, :root[data-theme="dark"] .theme-toggle .sun { opacity: 0; transform: rotate(-90deg) scale(.5); }
 :root[data-theme="dark"] .theme-toggle .moon { opacity: 1; transform: none; }
 
-.segmented a[aria-current="page"] {
-  color: var(--ink);
+.segmented a[aria-current="page"] { color: var(--ink); }
+/* Like the status filters, only the pill glides between pages and the labels stay put. It is one element, first in
+   the nav and under the links (base.html puts it in the current tab's column), so its layer always paints below theirs. */
+.segmented > * { grid-row: 1; }
+.segmented a:nth-of-type(1) { grid-column: 1; }
+.segmented a:nth-of-type(2) { grid-column: 2; }
+.seg-pill {
+  z-index: -1;
+  border-radius: 999px;
   background: var(--surface);
   box-shadow: 0 1px 3px rgb(0 0 0 / .12);
-  view-transition-name: nav-pill; /* the pill glides between pages */
+  view-transition-name: nav-pill;
 }
 /* In dark mode a plain surface pill blends into the track, so lift it like iOS does */
-:root[data-theme="dark"] .segmented a[aria-current="page"] {
+:root[data-theme="dark"] .seg-pill {
   background: color-mix(in srgb, var(--ink) 18%, var(--surface));
   box-shadow: 0 1px 3px rgb(0 0 0 / .5);
 }
@@ -370,14 +382,14 @@ textarea.input {
   box-shadow: 0 1px 2px rgb(0 0 0 / .1), 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
-.btn-primary:hover:not(:disabled) { background: var(--accent-press); }
+@media (hover: hover) { .btn-primary:hover:not(:disabled) { background: var(--accent-press); } }
 
 .btn-quiet {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
 }
 
-.btn-quiet:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+@media (hover: hover) { .btn-quiet:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); } }
 
 .btn:disabled { cursor: progress; }
 
@@ -391,6 +403,12 @@ textarea.input {
 .btn .busy { position: absolute; opacity: 0; transform: translateY(6px); }
 .btn.is-busy .label { opacity: 0; transform: translateY(-6px); }
 .btn.is-busy .busy { opacity: 1; transform: none; }
+
+/* Anticipation: the plane winds back on press, then flies off up-right as the send starts */
+.btn .label svg { transition: transform var(--t2) var(--ease-spring), opacity var(--t2) var(--ease-out); }
+@media (hover: hover) { .btn:hover:not(:disabled) .label svg { transform: translate(1px, -1px); } }
+.btn:active:not(:disabled) .label svg { transform: translate(-2px, 2px) scale(.88); transition-duration: var(--t1); }
+.btn.is-busy .label svg { transform: translate(18px, -18px) rotate(8deg); opacity: 0; transition-timing-function: var(--ease-in); }
 
 .spinner {
   width: 18px;
@@ -420,6 +438,37 @@ textarea.input {
 
 /* ---------- Success state ---------- */
 
+/* The result pops up over the compose form: the card springs up from slightly small, the page dims behind it.
+   Without JS it is rendered open in place, under the form. */
+.sent-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px -16px rgb(0 0 0 / .35);
+  opacity: 0;
+  transform: translateY(16px) scale(.94);
+  transition: opacity 160ms var(--ease-out), transform 600ms var(--spring),
+    overlay 600ms allow-discrete, display 600ms allow-discrete;
+}
+.sent-dialog:not(:modal) { position: static; margin: 16px auto 0; opacity: 1; transform: none; }
+.sent-dialog[open] { opacity: 1; transform: none; }
+@starting-style { .sent-dialog[open] { opacity: 0; transform: translateY(16px) scale(.94); } }
+.sent-dialog::backdrop {
+  background: rgb(0 0 0 / .32);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity var(--t3) var(--ease-out), overlay var(--t3) allow-discrete, display var(--t3) allow-discrete;
+}
+.sent-dialog[open]::backdrop { opacity: 1; }
+@starting-style { .sent-dialog[open]::backdrop { opacity: 0; } }
+/* closing: a quick fade and settle, so it gets out of the way */
+.sent-dialog:not([open]) { transition-duration: 160ms, 200ms, 200ms, 200ms; transition-timing-function: var(--ease-in); }
+
 .sent {
   text-align: center;
   padding: 12px 0 4px;
@@ -442,7 +491,6 @@ textarea.input {
 .sent div.sent-icon { width: 72px; height: 72px; place-items: center; }
 .sent[data-state="pending"] div.sent-icon, .sent[data-state="submitted"] div.sent-icon { display: grid; }
 .sent:not([data-timed-out="true"]) .still { display: none; } /* only after polling gives up */
-.sent:not([data-state="failed"]) .live-status { display: none; } /* the screen already says it; the pill only adds the failure reason */
 
 .ring {
   width: 56px;
@@ -464,6 +512,13 @@ textarea.input {
 }
 .sent .plane circle { fill: color-mix(in srgb, var(--warn) 12%, transparent); }
 .sent .cross circle { fill: var(--danger-soft); }
+.sent .check { overflow: visible; }
+.sent .check .burst {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  animation: burst 520ms var(--ease-out) 260ms both;
+}
 
 .sent .check path, .sent .cross path {
   stroke-dasharray: 52;
@@ -471,24 +526,56 @@ textarea.input {
   animation: draw var(--t3) var(--ease-out) 120ms forwards;
 }
 
-.sent .panel-title [data-show], .sent .panel-sub [data-show] { animation: rise var(--t3) var(--ease-spring) both; }
-.sent .panel-sub { margin-bottom: 20px; }
+/* Arrival order: icon, title, line, details, bubble, buttons; ~40ms apart so it reads as one motion */
+.sent .panel-title [data-show] { animation: rise var(--t3) var(--ease-spring) 40ms both; }
+.sent .panel-sub [data-show] { animation: rise var(--t3) var(--ease-spring) 80ms both; }
+
+.receipt {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 24px;
+  animation: rise var(--t3) var(--ease-spring) 120ms both;
+}
+.receipt div {
+  display: grid;
+  gap: 1px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  text-align: left;
+}
+.receipt dt { color: var(--ink-2); font-size: .75rem; }
+.receipt dd { margin: 0; font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sent .panel-sub { max-width: 40ch; margin: 0 auto 20px; text-wrap: balance; }
+/* Delivered and failed need no line under the title: the details row already names the number */
+.sent[data-state="delivered"] .panel-sub, .sent[data-state="failed"] .panel-sub { display: none; }
+.sent[data-state="delivered"] .panel-title, .sent[data-state="failed"] .panel-title { margin-bottom: 16px; }
 .sent[data-state="failed"] .bubble { background: var(--danger-soft); color: var(--ink); }
 
 .bubble {
   width: fit-content;
   max-width: min(34ch, 100%);
   margin: 0 auto 28px;
-  padding: 10px 16px;
+  padding: 0 16px;
+  border-block: 10px solid transparent; /* not padding: overflow clips at the padding edge, so padding would show a sliver of line 4 */
   border-radius: 20px 20px 6px 20px;
   background: var(--accent);
   color: var(--accent-ink);
   text-align: left;
   overflow-wrap: anywhere;
-  animation: send-off var(--t4) var(--ease-spring) both;
+  /* Long messages stop at 3 lines with "…" so the card keeps its size; the full text is in History */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  animation: send-off var(--t4) var(--ease-spring) 160ms both;
+  transition: background var(--t3) var(--ease-out), color var(--t3) var(--ease-out); /* failed state fades in, not snaps */
 }
 
-.sent .actions { justify-content: center; animation: rise var(--t3) var(--ease-spring) 140ms both; }
+.sent .actions { justify-content: center; animation: rise var(--t3) var(--ease-spring) 200ms both; }
 
 .fine { color: var(--ink-2); font-size: .8125rem; margin: 20px 0 0; }
 
@@ -528,7 +615,7 @@ textarea.input {
   font: inherit;
   caret-color: var(--accent);
 }
-.search input:focus { outline: none; }
+.search input:focus, .search input:focus-visible { outline: none; box-shadow: none; } /* the field wrapper draws the ring */
 .search input::placeholder { color: color-mix(in srgb, var(--ink-2) 80%, transparent); }
 
 .filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -539,13 +626,33 @@ textarea.input {
   background: var(--fill);
   color: var(--ink);
   font-size: .875rem;
-  font-weight: 550;
+  font-weight: 500;
   text-decoration: none;
   transition: background var(--t2) var(--ease-out), color var(--t2) var(--ease-out), transform var(--t1) var(--ease-out);
 }
-.filters a:hover { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
+@media (hover: hover) { .filters a:hover { background: color-mix(in srgb, var(--ink) 9%, var(--surface)); } }
 .filters a:active { transform: scale(.96); }
 .filters a[aria-current] { background: var(--ink); color: var(--surface); }
+/* With JS, one dark pill slides to the chosen capsule on the nav pill's spring (history.html sets --pill-x/-w).
+   Stacking: capsule fills < pill < labels. */
+.filters { position: relative; isolation: isolate; }
+.filters span { position: relative; z-index: 1; }
+.filters::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pill-w, 0);
+  transform: translateX(var(--pill-x, 0));
+  border-radius: 999px;
+  background: var(--ink);
+  opacity: 0;
+}
+.filters.has-pill::before { opacity: 1; }
+.filters.pill-ready::before { transition: transform 600ms var(--spring), width 600ms var(--spring); }
+.filters.has-pill a[aria-current] { background: var(--fill); } /* the pill covers it; keeping the fill means no background fade under the labels mid-slide */
+/* Labels invert against whatever is under them, so text stays readable while the dark pill passes behind it
+   (light chip -> dark text, pill -> light text), in both themes */
+.filters.has-pill span { color: #fff; mix-blend-mode: difference; }
 
 .threads { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
 
@@ -555,8 +662,6 @@ textarea.input {
   background: var(--fill);
   overflow: hidden;
   transition: box-shadow var(--t3) var(--ease-out), transform var(--t2) var(--ease-spring);
-  animation: rise var(--t3) var(--ease-spring) both;
-  animation-delay: calc(min(var(--i, 0), 6) * 25ms);
 }
 .thread-item:has(summary:active) { transform: scale(.985); }
 .thread-item:has(.thread[open]) { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 12px 32px -16px rgb(0 0 0 / .25); }
@@ -572,7 +677,7 @@ textarea.input {
   transition: background var(--t1) var(--ease-out);
 }
 .thread summary::-webkit-details-marker { display: none; }
-.thread summary:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+@media (hover: hover) { .thread summary:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); } }
 .thread summary:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; border-radius: 22px; }
 
 /* The grey contact placeholder from iOS */
@@ -637,8 +742,14 @@ textarea.input {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ink-2) 40%, transparent) transparent;
 }
-.thread[open] .chat { animation: box-in var(--t4) var(--ease-spring) both; }
-.thread[open] .chat-msg { animation: rise var(--t3) var(--ease-spring) both; animation-delay: calc(80ms + min(var(--j, 0), 10) * 45ms); }
+.chat { transition: opacity var(--t2) var(--ease-out), transform var(--t3) var(--ease-spring); }
+.thread:not([open]) .chat { opacity: 0; transform: translateY(-6px) scale(.98); }
+@starting-style { .thread[open] .chat { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.thread[open] .chat-msg { animation: rise var(--t3) var(--ease-spring) both; animation-delay: calc(40ms + min(var(--j, 0), 6) * 30ms); } /* --j counts from the newest */
+/* A thread that arrived open with the page is already in place; one that arrives with filter or search results
+   (#results.swapped) plays the same message rise as opening it by hand */
+#results:not(.swapped) .is-initial .chat-msg { animation: none; }
+@starting-style { #results:not(.swapped) .is-initial .chat { opacity: 1; transform: none; } }
 
 .chat-msg { display: grid; justify-items: end; gap: 4px; }
 
@@ -695,8 +806,6 @@ textarea.input {
 .status-wrap.changed .status { animation: pop var(--t3) var(--ease-pop); }
 .spinner-sm { width: 12px; height: 12px; border-width: 1.75px; }
 
-.live-status { display: flex; justify-content: center; margin: -12px 0 24px; text-align: left; }
-.live-status .status-wrap { justify-content: center; max-width: 44ch; }
 
 .notice {
   margin: 0 0 8px;
@@ -741,7 +850,7 @@ textarea.input {
 
 /* ---------- Keyframes + page transitions ---------- */
 
-@keyframes box-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@keyframes burst { from { opacity: .7; transform: scale(.9); } to { opacity: 0; transform: scale(1.45); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
@@ -750,11 +859,54 @@ textarea.input {
 @keyframes send-off { from { opacity: 0; transform: translateY(18px) scale(.92); filter: blur(4px); } }
 
 @view-transition { navigation: auto; }
-.theme-switching .panel, .theme-switching .segmented a { view-transition-name: none !important; }
+.theme-switching .panel, .theme-switching .segmented * { view-transition-name: none !important; }
 
 ::view-transition-old(panel) { animation: var(--t1) var(--ease-in) both vt-out; }
 ::view-transition-new(panel) { animation: var(--t3) var(--ease-spring) both vt-in; }
-::view-transition-group(nav-pill) { animation-duration: var(--t3); animation-timing-function: var(--ease-spring); }
+::view-transition-group(nav-pill) { animation-duration: 600ms; animation-timing-function: var(--spring); }
+/* Same plain pill on both pages: show one live shape stretching, no crossfade */
+::view-transition-old(nav-pill) { display: none; }
+::view-transition-new(nav-pill) { animation: none; width: 100%; height: 100%; }
+
+/* Switching tabs pushes sideways, in the direction of the tab, like a navigation push:
+   Send -> History moves content left, History -> Send moves it right (spatial consistency).
+   Movement uses the critically damped spring; the opacity bridge only hides the overlap for ~100ms. */
+:root.nav-forward::view-transition-old(panel) { animation: push-out-left 600ms var(--spring) both, vanish 120ms linear both; }
+:root.nav-forward::view-transition-new(panel) { animation: push-in-right 600ms var(--spring) both, appear 100ms linear both; }
+:root.nav-back::view-transition-old(panel) { animation: push-out-right 600ms var(--spring) both, vanish 120ms linear both; }
+:root.nav-back::view-transition-new(panel) { animation: push-in-left 600ms var(--spring) both, appear 100ms linear both; }
+@keyframes push-in-right { from { transform: translateX(48px); } }
+@keyframes push-in-left { from { transform: translateX(-48px); } }
+@keyframes push-out-left { to { transform: translateX(-48px); } }
+@keyframes push-out-right { to { transform: translateX(48px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes vanish { to { opacity: 0; } }
+
+/* Same page again (a filter link without JS): no panel slide, the list just swaps; the panel's size still glides */
+:root.same-page::view-transition-old(panel) { display: none; }
+:root.same-page::view-transition-new(panel) { animation: none; }
+
+/* Live search and filters (same document), the Apple way: each row is its own layer keyed by number.
+   A row in both lists glides to its new place, a new row scales up into its slot, a dropped row fades away.
+   The panel is not captured: the page underneath stays live and the card's height animates for real (history.html),
+   so the card always contains its rows. */
+:root.vt-list .panel { view-transition-name: none; }
+:root.vt-list::view-transition-old(root) { display: none; }
+:root.vt-list::view-transition-new(root) { animation: none; }
+:root.vt-list .thread-item { view-transition-name: var(--vt); view-transition-class: row; }
+:root.vt-list .thread-item:has(.thread[open]) { view-transition-class: row open; }
+:root.vt-list #results .empty { view-transition-name: list-empty; view-transition-class: row; }
+::view-transition-group(*.row) { animation-duration: 600ms; animation-timing-function: var(--spring); overflow: clip; border-radius: 22px; } /* the row's picture is cut to its growing box, like the real card */
+/* The clip cuts off an open card's own shadow, so its box wears the same shadow while it moves */
+::view-transition-group(*.open) { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 12px 32px -16px rgb(0 0 0 / .25); }
+/* A row in both lists shows only its live new self while it glides: a crossfade from the old picture would
+   hide its messages rising again (same messages, so old and new look alike and the rise disappears) */
+::view-transition-old(*.row) { animation: none; opacity: 0; }
+::view-transition-new(*.row) { animation: none; }
+::view-transition-new(*.row):only-child { animation: row-in 600ms var(--spring) both, appear 140ms linear both; }
+::view-transition-old(*.row):only-child { animation: row-out 160ms var(--ease-in) both; opacity: 1; } /* history.html delays the card's shrink by this */
+@keyframes row-in { from { transform: translateY(-10px); } } /* like a table insert: slides down from the row above */
+@keyframes row-out { to { opacity: 0; transform: scale(.96); } }
 
 @keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } } /* no blur: a full-panel filter drops frames on mid-range phones */
 @keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }

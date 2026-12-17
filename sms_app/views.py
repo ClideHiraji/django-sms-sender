@@ -67,7 +67,8 @@ def _history_filter(status):
 
 def history_view(request):
     recent = list(SmsMessage.objects.order_by("-created_at", "-pk")[:50])
-    tracking_ok = refresh_statuses(recent)
+    # Live search asks on every pause in typing: skip the TextBee round-trip, status.js keeps pending pills fresh
+    tracking_ok = True if request.headers.get("X-Live-Search") else refresh_statuses(recent)
     highlight = request.GET.get("new", "")
     query = request.GET.get("q", "").strip()[:100]
     status = request.GET.get("status", "")
