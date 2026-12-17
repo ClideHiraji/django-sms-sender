@@ -99,6 +99,7 @@
       <p class="panel-sub">
         <span data-show="pending submitted">Waiting for your TextBee phone to send it.</span>
         <span data-show="sent">Waiting for the network to confirm it arrived.</span>
+        <span data-show="failed" class="sent-reason">{{ sent.failure_reason }}</span>
       </p>
       <p class="fine still" data-show="pending submitted sent">Still waiting after 3 minutes. Your phone may be offline. Check History later for the final status.</p>
     </div>

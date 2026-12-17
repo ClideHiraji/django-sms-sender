@@ -8,7 +8,10 @@
   // The result screen mirrors its pill's state so the whole screen (icon, title, buttons) follows TextBee
   const follow = pill => {
     const holder = pill.closest("[data-follow-status]");
-    if (holder) holder.dataset.state = pill.dataset.state;
+    if (!holder) return;
+    holder.dataset.state = pill.dataset.state;
+    const reason = holder.querySelector(".sent-reason"); // a send that fails later shows the phone's reason too
+    if (reason) reason.textContent = pill.querySelector(".item-detail")?.textContent || "";
   };
 
   async function poll() {

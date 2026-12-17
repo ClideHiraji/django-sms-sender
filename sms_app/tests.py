@@ -464,3 +464,9 @@ class ContactTests(TestCase):
         self.assertContains(self.client.get("/history/"), 'class="quick-save thread-save"')
         self.add()
         self.assertNotContains(self.client.get("/history/"), 'class="quick-save thread-save"')
+
+    def test_failed_popup_shows_reason(self, _):
+        sms = SmsMessage.objects.create(recipient="+639171234567", message="Hi", status="submitted",
+                                        provider_status="failed", provider_detail="Invalid number or no load.")
+        session = self.client.session; session["sent_id"] = sms.pk; session.save()
+        self.assertContains(self.client.get("/"), 'class="sent-reason">Invalid number or no load.</span>')

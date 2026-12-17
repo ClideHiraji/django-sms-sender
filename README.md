@@ -17,6 +17,16 @@ and show by name in the history.
 | **History** (searching "924") | ![History page, light mode](docs/screenshots/history-light.png) | ![History page, dark mode](docs/screenshots/history-dark.png) |
 | **Contacts** | ![Contacts page, light mode](docs/screenshots/contacts-light.png) | ![Contacts page, dark mode](docs/screenshots/contacts-dark.png) |
 
+### Feedback and pop-ups
+
+| | |
+|---|---|
+| ![Inline errors: wrong number, empty message](docs/screenshots/feedback-errors.png)<br>Inline errors: wrong number, empty message | ![Character counter turns amber near the limit](docs/screenshots/feedback-counter.png)<br>Character counter turns amber near the limit |
+| ![Pop-up: delivered, with Save contact](docs/screenshots/popup-delivered.png)<br>Pop-up: delivered, with Save contact | ![Pop-up: sent by the phone, waiting for the network](docs/screenshots/popup-pending.png)<br>Pop-up: sent by the phone, waiting for the network |
+| ![Pop-up: failed, with the phone's reason and Try again](docs/screenshots/popup-failed.png)<br>Pop-up: failed, with the phone's reason and Try again | ![History: failed message with its reason, Save contact](docs/screenshots/history-failed-save.png)<br>History: failed message with its reason, Save contact |
+| ![Contacts: saved confirmation](docs/screenshots/contacts-saved.png)<br>Contacts: saved confirmation | ![Contacts: a number saved twice is refused](docs/screenshots/contacts-duplicate.png)<br>Contacts: a number saved twice is refused |
+| ![Contacts: delete asks first](docs/screenshots/contacts-delete-confirm.png)<br>Contacts: delete asks first | ![Contacts: deleted, messages kept](docs/screenshots/contacts-deleted.png)<br>Contacts: deleted, messages kept |
+
 _Screenshots use made-up sample numbers, not real recipients._
 
 ## Member and responsibilities
@@ -39,7 +49,7 @@ This project was completed individually, so one member handled every role.
   - On the Send page, a **Contacts** menu beside "To" fills in a saved number; each contact also has a **Send** button that opens the form with their number filled in.
   - After sending to a number that isn't saved yet, the result pop-up offers **Save contact**: type a name and it's saved without leaving the pop-up. The same **Save contact** box appears under an unsaved number's messages in History, so numbers you texted before can be saved too. Numbers are never saved automatically, so one-off or mistyped numbers don't clutter the list.
   - History shows a saved contact's name (with initials in the avatar) instead of only the number, and searching History by name works too.
-  - Deleting a contact asks first and never deletes their messages: History simply shows the number again.
+  - Deleting a contact asks first in a pop-up and never deletes their messages: History simply shows the number again.
 - **Additional features:**
   - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed (most emoji count as 2)
   - "Sending…" state on the button while the message is submitted (it can't be sent twice)

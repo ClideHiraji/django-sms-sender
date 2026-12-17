@@ -55,7 +55,7 @@
       <span class="contact-row-actions">
         <a class="btn btn-quiet btn-small" href="{% url 'send_sms' %}?to={{ c.phone|cut:'+' }}" aria-label="Send a message to {{ c.name }}">Send</a>
         <a class="btn btn-quiet btn-small" href="{% url 'contact_edit' c.pk %}" aria-label="Edit {{ c.name }}">Edit</a>
-        <form method="post" action="{% url 'contact_delete' c.pk %}" data-confirm="Delete {{ c.name }}? Their messages stay in History.">
+        <form method="post" action="{% url 'contact_delete' c.pk %}" data-confirm="{{ c.name }}">
           {% csrf_token %}
           <button type="submit" class="btn btn-quiet btn-small btn-danger" aria-label="Delete {{ c.name }}">Delete</button>
         </form>
@@ -76,11 +76,32 @@
 {% endblock %}
 
 {% block scripts %}
+<dialog class="sent-dialog confirm-dialog" id="confirm-delete" aria-labelledby="confirm-title" aria-describedby="confirm-sub">
+  <h2 class="panel-title" id="confirm-title">Delete contact?</h2>
+  <p class="panel-sub" id="confirm-sub">Their messages stay in History.</p>
+  <div class="actions">
+    <button type="button" class="btn btn-quiet" value="cancel">Cancel</button>
+    <button type="button" class="btn btn-delete" value="delete">Delete</button>
+  </div>
+</dialog>
 <script>
-  // Ask before deleting; without JS the button still works (the server never deletes on a plain link)
-  document.addEventListener("submit", function (e) {
-    var msg = e.target.dataset.confirm;
-    if (msg && !confirm(msg)) e.preventDefault();
-  });
+  // Ask before deleting, in the app's own pop-up. Without JS the button deletes directly (POST only, never a link).
+  (function () {
+    var dialog = document.getElementById("confirm-delete"), pending = null, confirmed = false;
+    document.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (!form.dataset.confirm || confirmed) return;
+      e.preventDefault();
+      pending = form;
+      dialog.querySelector("#confirm-title").textContent = "Delete " + form.dataset.confirm + "?";
+      dialog.showModal();
+      dialog.querySelector('[value="cancel"]').focus(); // the safe choice is the default
+    });
+    dialog.addEventListener("click", function (e) {
+      if (e.target === dialog || e.target.value === "cancel") dialog.close();
+      else if (e.target.value === "delete") { confirmed = true; dialog.close(); pending.requestSubmit(); }
+    });
+    window.addEventListener("pageshow", function () { confirmed = false; }); // back button restores the page: ask again
+  })();
 </script>
 {% endblock %}
