@@ -21,6 +21,7 @@ and show by name in the history.
 
 | | |
 |---|---|
+| ![Contacts menu in the number box](docs/screenshots/picker-open.png)<br>Contacts menu in the number box | ![Contacts menu with no contacts yet](docs/screenshots/picker-empty.png)<br>Contacts menu with no contacts yet |
 | ![Inline errors: wrong number, empty message](docs/screenshots/feedback-errors.png)<br>Inline errors: wrong number, empty message | ![Character counter turns amber near the limit](docs/screenshots/feedback-counter.png)<br>Character counter turns amber near the limit |
 | ![Pop-up: delivered, with Save contact](docs/screenshots/popup-delivered.png)<br>Pop-up: delivered, with Save contact | ![Pop-up: sent by the phone, waiting for the network](docs/screenshots/popup-pending.png)<br>Pop-up: sent by the phone, waiting for the network |
 | ![Pop-up: failed, with the phone's reason and Try again](docs/screenshots/popup-failed.png)<br>Pop-up: failed, with the phone's reason and Try again | ![History: failed message with its reason, Save contact](docs/screenshots/history-failed-save.png)<br>History: failed message with its reason, Save contact |
@@ -46,7 +47,7 @@ This project was completed individually, so one member handled every role.
 - Error handling: missing/wrong credentials, unknown device, network errors, provider rejections
 - **Contact management** (`/contacts/`):
   - Add, edit, delete and search contacts (name + Philippine mobile number). Numbers are checked the same way as on the Send form, typed or pasted in any form (`917 123 4567`, `09…`, `+63…`), and the same number can't be saved twice.
-  - On the Send page, a **Contacts** menu beside "To" fills in a saved number; each contact also has a **Send** button that opens the form with their number filled in.
+  - On the Send page, a **Contacts** button inside the number box (an address-book icon) opens a list of saved contacts and fills in the number; with no contacts yet it offers to add one; each contact also has a **Send** button that opens the form with their number filled in.
   - After sending to a number that isn't saved yet, the result pop-up offers **Save contact**: type a name and it's saved without leaving the pop-up. The same **Save contact** box appears under an unsaved number's messages in History, so numbers you texted before can be saved too. Numbers are never saved automatically, so one-off or mistyped numbers don't clutter the list.
   - History shows a saved contact's name (with initials in the avatar) instead of only the number, and searching History by name works too.
   - Deleting a contact asks first in a pop-up and never deletes their messages: History simply shows the number again.
