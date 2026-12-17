@@ -8,6 +8,15 @@ A Django web app that sends SMS through the [TextBee](https://textbee.dev) gatew
 Philippine mobile number and a message; the app validates the input, submits it to TextBee, shows a
 success or error message, and records every attempt in a history page.
 
+## Screenshots
+
+| | Light | Dark |
+|---|---|---|
+| **Send** | ![Send page, light mode](docs/screenshots/send-light.png) | ![Send page, dark mode](docs/screenshots/send-dark.png) |
+| **History** (searching "924") | ![History page, light mode](docs/screenshots/history-light.png) | ![History page, dark mode](docs/screenshots/history-dark.png) |
+
+_Screenshots use made-up sample numbers, not real recipients._
+
 ## Member and responsibilities
 
 This project was completed individually, so one member handled every role.
@@ -26,11 +35,11 @@ This project was completed individually, so one member handled every role.
 - **Additional features:**
   - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed (most emoji count as 2)
   - "Sending…" state on the button while the message is submitted (it can't be sent twice)
-  - A result screen that waits for the real outcome: it shows **Sending…** until TextBee reports back, then switches to **Message delivered** (animated check), **Message failed** (with the reason and a **Try again** button that keeps the number and message) or **Sent by your phone** (no delivery report yet). **Send another** keeps the number.
+  - A result pop-up (no page reload) that waits for the real outcome: it shows **Sending…** until TextBee reports back, then switches to **Message delivered** (animated check), **Message failed** (with the reason and a **Try again** button that keeps the number and message) or **Sent by your phone** (no delivery report yet). **Send another** keeps the number.
   - On failure, an inline error and the form keeps what you typed so you can retry
-  - Sending history (`/history/`) grouped into one chat-style thread per phone number (oldest to newest, each bubble with its time and delivery status), works on phones, with the newest message highlighted; search by number or message text and filter by Delivered / Failed / Sending
+  - Sending history (`/history/`) grouped into one chat-style thread per phone number (oldest to newest, each bubble with its time and delivery status), works on phones, with the newest message highlighted. Each number gets a tinted avatar with its last two digits. Live search by number or message text (results update as you type) and filter by Delivered / Failed / Sending
   - <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send, light and dark mode with a toggle button (remembers your choice, follows the device setting until you pick one), admin view
-- **Design and motion:** custom CSS (no framework) with Apple-style spring animations, smooth page transitions between Send and History, and full support for the "reduce motion" accessibility setting
+- **Design and motion:** custom CSS (no framework), a custom logo and icon set, frosted-glass cards and a navy-to-teal brand gradient. Apple-style spring animations: sliding highlights on the nav and filters, rows that glide when results change, smooth page transitions between Send and History, and full support for the "reduce motion" accessibility setting
 - **Accessibility:** labelled fields with linked hints and errors, screen-reader announcements for sending and character limits, visible keyboard focus, 44px tap targets
 - **Message status tracking:** an accepted API request does not mean the SMS arrived, so the app reports the two steps separately:
   1. *Submitted*: TextBee accepted the request (shown right after sending).
@@ -40,7 +49,7 @@ This project was completed individually, so one member handled every role.
 
 ## Technologies
 
-Python 3, Django, python-dotenv, SQLite, HTML/CSS/JavaScript (custom stylesheet in `sms_app/static/sms_app/app.css`, Inter font from Google Fonts), TextBee SMS gateway (Android phone as SMS sender).
+Python 3, Django, python-dotenv, SQLite, HTML/CSS/JavaScript (custom stylesheet in `sms_app/static/sms_app/app.css`, Inter font stored in the project, so no outside font service is used), TextBee SMS gateway (Android phone as SMS sender).
 The TextBee API is called with Python's built-in `urllib`, so no extra HTTP library is needed.
 
 ## How it works (workflow)
@@ -133,8 +142,6 @@ python manage.py test sms_app
 | Phone fails (e.g. no load) | History shows "Failed on phone" with TextBee's reason | Pass |
 | TextBee unreachable while checking status | Notice shown, last known status kept | Pass |
 | Real test, 15 Dec 2026: two messages to an authorized number | One "Delivered"; one "Failed on phone" (Android generic failure, likely no SMS credit or weak signal). Matches the TextBee dashboard | Pass |
-
-_Manual test with a real authorized recipient: (fill in date, number used (masked), result)._
 
 ## Security
 
