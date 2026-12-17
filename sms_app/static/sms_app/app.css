@@ -964,7 +964,7 @@ textarea.input {
 /* ---------- Reduced motion: keep state changes, drop movement ---------- */
 
 /* ---------- Premium layer (experiment, branch premium-ui) ----------
-   Takes its look from the Midnight bubble logo: a navy-to-teal aurora behind frosted-glass cards, a gradient
+   Takes its look from the Midnight bubble logo: frosted-glass cards on a flat page, a gradient
    primary button with a lit top edge, and deeper, softer shadows. Delete this block to get the plain look back. */
 :root {
   --brand-grad: linear-gradient(135deg, #1b3a5c 0%, #0e5a63 60%, #0b8a76 100%);
@@ -973,9 +973,6 @@ textarea.input {
   --glass-edge: rgb(255 255 255 / .9);
   --glass-line: rgb(20 40 50 / .09);
   --shadow: 0 1px 1px rgb(14 40 50 / .05), 0 3px 8px rgb(14 40 50 / .05), 0 28px 64px -24px rgb(14 50 60 / .34);
-  --aurora-1: rgb(11 138 118 / .34);
-  --aurora-2: rgb(27 58 92 / .26);
-  --aurora-3: rgb(127 240 214 / .34);
 }
 :root[data-theme="dark"] {
   --bg: #070b10;
@@ -984,25 +981,8 @@ textarea.input {
   --glass-edge: rgb(255 255 255 / .09);
   --glass-line: rgb(255 255 255 / .06);
   --shadow: 0 1px 1px rgb(0 0 0 / .3), 0 24px 60px -20px rgb(0 0 0 / .7);
-  --aurora-1: rgb(11 138 118 / .38);
-  --aurora-2: rgb(40 80 150 / .34);
-  --aurora-3: rgb(127 240 214 / .2);
 }
-/* The aurora sits on its own fixed layer: scrolling moves the page over it without repainting it
-   (background-attachment: fixed repaints the whole viewport on every scroll frame) */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(60vmax 45vmax at 0% -10%, var(--aurora-1), transparent 60%),
-    radial-gradient(55vmax 40vmax at 100% 0%, var(--aurora-2), transparent 60%),
-    radial-gradient(80vmax 50vmax at 50% 115%, var(--aurora-3), transparent 65%), /* reaches up under short pages */
-    var(--bg);
-}
-/* Cards are translucent over the aurora but not blurred: only a smooth gradient sits behind them, so a backdrop
+/* Cards are translucent but not blurred: only the flat page sits behind them, so a backdrop
    blur would look the same and cost a full re-blur every frame the card grows, shrinks or moves */
 .panel, .sent-dialog {
   background: var(--glass);
@@ -1016,7 +996,7 @@ body::before {
   background: var(--brand-grad);
   color: #fff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .18),
-    0 1px 2px rgb(10 40 50 / .2), 0 10px 24px -10px rgb(11 110 100 / .7);
+    0 1px 2px rgb(10 40 50 / .25);
 }
 @media (hover: hover) { .btn-primary:hover:not(:disabled) { filter: brightness(1.08) saturate(1.05); } }
 .segmented {
