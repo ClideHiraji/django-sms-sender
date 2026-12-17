@@ -108,6 +108,11 @@ class SendSmsTests(TestCase):
         mock_send.assert_called_once_with("+639171234567", "a" * 80 + "\n" + "b" * 79)
 
     @patch("sms_app.views.send_sms", return_value={})
+    def test_pasted_byte_order_mark_is_dropped(self, mock_send):
+        self.post({**VALID, "message": "\ufeff" + "a" * 100})  # JS trim() drops it, so the counter showed 100/160
+        mock_send.assert_called_once_with("+639171234567", "a" * 100)
+
+    @patch("sms_app.views.send_sms", return_value={})
     def test_plain_message_allows_160(self, mock_send):
         self.post({**VALID, "message": "a" * 160})
         mock_send.assert_called_once()
@@ -199,6 +204,8 @@ class SendSmsTests(TestCase):
         self.assertEqual(shown("?status=failed"), ["Lunch?"])
         self.assertEqual(shown("?status=bogus"), ["Lunch?", "Meeting at 5"])  # unknown filter is ignored
         self.assertEqual(shown("?q=0"), [])  # a lone 0 doesn't match every number
+        self.assertEqual(shown("?q=63917"), ["Meeting at 5"])
+        self.assertEqual(shown("?q=Room 4"), [])  # text with a digit is not a number search
         self.assertContains(self.client.get("/history/?q=nothing"), "No messages match")
 
 @override_settings(TEXTBEE_API_KEY="test-key", TEXTBEE_DEVICE_ID="test-device")
@@ -238,6 +245,23 @@ class DeliveryTrackingTests(TestCase):
             first.refresh_from_db(); second.refresh_from_db()
             self.assertEqual((first.provider_ref, first.provider_status), ("b1", "failed"))
             self.assertEqual((second.provider_ref, second.provider_status), ("b2", "delivered"))
+
+    def test_record_owned_by_another_message_is_not_reused(self):
+        from datetime import timedelta
+
+        from .tracking import refresh_statuses
+
+        for first_ref in ("b1", ""):  # first already linked to b1, or both still waiting with no id
+            SmsMessage.objects.all().delete()
+            first = self.make(provider_ref=first_ref)
+            second = self.make()
+            SmsMessage.objects.filter(pk=second.pk).update(created_at=first.created_at + timedelta(seconds=40))
+            first.refresh_from_db(); second.refresh_from_db()
+            only_first = [self.remote(first, smsBatch="b1", status="failed")]  # second isn't listed yet
+            with patch("sms_app.tracking.fetch_sent_messages", return_value=only_first):
+                refresh_statuses([first, second])
+            second.refresh_from_db()
+            self.assertEqual((second.provider_ref, second.provider_status), ("", "pending"))
 
     def test_known_batch_id_never_falls_back_to_text_matching(self):
         from .tracking import refresh_statuses
@@ -327,6 +351,10 @@ class DeliveryTrackingTests(TestCase):
         self.make()
         with patch("sms_app.tracking.fetch_sent_messages", side_effect=SmsError("down")):
             self.assertContains(self.client.get("/history/"), "Couldn't reach TextBee")
+
+    def test_status_endpoint_ignores_odd_ids(self):
+        response = self.client.get("/status/?ids=%C2%B2,99999999999999999999999,abc")
+        self.assertEqual(response.json(), {})
 
     def test_status_endpoint_returns_updated_pill(self):
         sms = self.make(provider_ref="batch-1")

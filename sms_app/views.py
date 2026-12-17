@@ -77,13 +77,12 @@ def history_view(request):
     if status:
         sms_qs = sms_qs.filter(_history_filter(status))
     if query:
+        # shortcut: SQLite's icontains ignores case for A-Z only ("SEÑOR" won't find "Señor"); fine for this app
         match = Q(message__icontains=query)
-        digits = "".join(c for c in query if c.isdigit())
-        if digits:
-            # "0917 123", "+63917" and "917" all find +639171234567
-            if digits.startswith("63") and len(digits) > 3:
-                digits = digits[2:]
-            digits = digits.lstrip("0")
+        # Only a search with no letters is also a number search: "Room 4" must not match every number with a 4.
+        # "0917 123", "917" and "+63917" all find +639171234567.
+        if not any(c.isalpha() for c in query):
+            digits = "".join(c for c in query if c in "0123456789").lstrip("0")
             if digits:
                 match |= Q(recipient__contains=digits)
         sms_qs = sms_qs.filter(match)
@@ -124,7 +123,7 @@ def history_view(request):
 
 def status_view(request):
     """Live status pills for the given message ids, e.g. /status/?ids=3,4 -> {"3": "<span ...>"}."""
-    ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdigit()][:50]
+    ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isascii() and i.isdigit() and len(i) < 10][:50]
     messages = list(SmsMessage.objects.filter(pk__in=ids))
     refresh_statuses(messages)
     return JsonResponse(

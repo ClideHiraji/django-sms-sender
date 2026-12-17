@@ -24,7 +24,8 @@
         // Tapping the tab you're already on does nothing (no reload, no replayed animation),
         // except from the result screen or a filtered list, where it takes you back to the start
         var tab = e.target.closest(".segmented a");
-        if (tab && tab.href === location.href && !document.getElementById("sent-state")) {
+        var newTab = e.ctrlKey || e.metaKey || e.shiftKey; // let Ctrl/Cmd/Shift-click open a new tab
+        if (tab && !newTab && tab.href === location.href && !document.getElementById("sent-state")) {
           e.preventDefault();
           return;
         }

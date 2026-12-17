@@ -20,11 +20,11 @@ This project was completed individually, so one member handled every role.
 
 - SMS form: recipient number, message, Send SMS button (CSRF-protected)
 - Phone input: fixed `+63` prefix, numbers only, auto-formats as you type to `9XX XXX XXXX` (a pasted `09…` or `+639…` number is converted automatically)
-- Validation: required fields, 10 digits starting with 9, 160-character limit (70 with emoji/special characters)
+- Validation: required fields, 10 digits starting with 9, 160-character limit (70 with emoji/special characters, where most emoji count as 2, like on the phone network)
 - Instant feedback: errors appear under each field while typing (letters typed, wrong first digit, too short, empty or too-long message), and the form won't submit until they're fixed. The server re-checks everything, so validation still holds if JavaScript is off.
 - Error handling: missing/wrong credentials, unknown device, network errors, provider rejections
 - **Additional features:**
-  - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed
+  - Live character counter that turns amber near the limit and red when over, and switches to 70 when emoji are typed (most emoji count as 2)
   - "Sending…" state on the button while the message is submitted (it can't be sent twice)
   - A result screen that waits for the real outcome: it shows **Sending…** until TextBee reports back, then switches to **Message delivered** (animated check), **Message failed** (with the reason and a **Try again** button that keeps the number and message) or **Sent by your phone** (no delivery report yet). **Send another** keeps the number.
   - On failure, an inline error and the form keeps what you typed so you can retry
@@ -149,7 +149,7 @@ _Manual test with a real authorized recipient: (fill in date, number used (maske
 ## Known limitations
 
 - Only Philippine mobile numbers are accepted.
-- One recipient per message; messages limited to one SMS: 160 characters, or 70 if the message has emoji or other non-GSM characters.
+- One recipient per message; messages limited to one SMS: 160 characters, or 70 if the message has emoji or other non-GSM characters (most emoji count as 2, so 35 emoji fill one SMS).
 - No user login: anyone who can reach the server can send SMS (using the linked phone's load) and see the history. Run it on localhost only.
 - Delivery status is checked for messages from the last 7 days. If TextBee can't be reached, History shows a notice and keeps the last known status.
 - "Delivered" depends on the phone's delivery report; some networks don't send one, so a message can stay at "Sent, awaiting delivery".
