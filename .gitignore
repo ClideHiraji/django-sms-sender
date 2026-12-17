@@ -7,7 +7,6 @@ db.sqlite3
 .impeccable/
 
 # Local-only extras: editor and tool settings, demo databases, logs, OS files, collectstatic output
-.claude/
 .vscode/
 .idea/
 *.sqlite3
