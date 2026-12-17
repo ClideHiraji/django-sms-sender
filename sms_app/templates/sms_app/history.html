@@ -16,7 +16,7 @@
   {% if any_messages %}
   <form class="history-tools" method="get" role="search">
     <label class="search">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.6 9.2a3.2 3.2 0 0 1 2.2-2.1"/><path d="m15.4 15.4 4.6 4.6"/></svg>
       <span class="visually-hidden">Search number or message</span>
       <input type="search" name="q" value="{{ query }}" placeholder="Search number or message" autocomplete="off" enterkeyhint="search">
       {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
@@ -64,13 +64,13 @@
   </ol>
   {% elif filtering %}
   <div class="empty">
-    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.6 9.2a3.2 3.2 0 0 1 2.2-2.1"/><path d="m15.4 15.4 4.6 4.6"/></svg>
     <p>No messages match{% if query %} “{{ query }}”{% endif %}.</p>
     <a class="btn btn-quiet" href="{% url 'history' %}" data-reset>Show all messages</a>
   </div>
   {% else %}
   <div class="empty">
-    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6.5L7 20.5V17H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><g fill="currentColor" stroke="none"><circle cx="8.2" cy="10.5" r="1.1"/><circle cx="12" cy="10.5" r="1.1"/><circle cx="15.8" cy="10.5" r="1.1"/></g></svg>
     <p>No messages yet. Every send, successful or not, will show up here.</p>
     <a class="btn btn-primary" href="{% url 'send_sms' %}">Send your first message</a>
   </div>

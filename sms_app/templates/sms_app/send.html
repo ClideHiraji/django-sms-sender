@@ -10,7 +10,7 @@
 
     {% if send_error %}
     <div class="alert" role="alert">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5"/><path d="M12 16.5h.01"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5 0 9 3.6 9 8.6 0 5-4 8.4-9 8.4-1.3 0-2.6-.2-3.7-.7L4 21l1.2-3.9C3.8 15.6 3 13.7 3 11.6 3 6.6 7 3 12 3Z"/><path d="M12 7.6v4.6"/><circle cx="12" cy="15.6" r="1.15" fill="currentColor" stroke="none"/></svg>
       <div><strong>Message not sent</strong>{{ send_error }} Your message is still here, so you can try again.</div>
     </div>
     {% endif %}
@@ -48,7 +48,7 @@
         <span class="shortcut"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send</span>
         <button type="submit" class="btn btn-primary" id="send-btn">
           <span class="label">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 14.5 20.5 3.5 15.9 20.3Z" fill="currentColor" fill-opacity=".28" stroke="none"/><path d="M3.5 11.6 20.5 3.5l-4.6 16.8-4.4-5.8Z"/><path d="M11.5 14.5 20.5 3.5"/><path d="M11.5 14.5v5l2.3-2.7"/></svg>
             Send SMS
           </span>
           <span class="busy" aria-hidden="true"><span class="spinner"></span>Sending…</span>
@@ -72,7 +72,7 @@
       </svg>
       <svg data-show="sent" class="sent-icon plane" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
         <circle cx="36" cy="36" r="36"/>
-        <g transform="translate(22 22) scale(1.17)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></g>
+        <g transform="translate(22 22) scale(1.17)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 14.5 20.5 3.5 15.9 20.3Z" fill="currentColor" fill-opacity=".28" stroke="none"/><path d="M3.5 11.6 20.5 3.5l-4.6 16.8-4.4-5.8Z"/><path d="M11.5 14.5 20.5 3.5"/><path d="M11.5 14.5v5l2.3-2.7"/></g>
       </svg>
       <svg data-show="failed" class="sent-icon cross" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
         <circle cx="36" cy="36" r="36"/>

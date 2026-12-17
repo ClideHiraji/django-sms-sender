@@ -112,9 +112,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-radius: 10px; /* matches the logo tile's corners, so the shadow follows its shape */
   box-shadow: var(--shadow);
 }
 
