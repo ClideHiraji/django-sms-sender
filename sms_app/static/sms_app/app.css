@@ -1,5 +1,16 @@
 /* Padala: design tokens, components and motion. No framework; one accent, soft layered depth. */
 
+/* Inter, served from here and preloaded in base.html, so it is ready before first paint even on a hard refresh.
+   Latin subset only (Google Fonts v21); other scripts fall back to the system font. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   color-scheme: light;
   --bg: #f3f4f1;
@@ -233,7 +244,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
   border-radius: 14px;
   background: var(--fill);
   box-shadow: 0 0 0 0 transparent;
-  transition: box-shadow var(--t2) var(--ease-out), background var(--t2) var(--ease-out);
+  transition: box-shadow var(--t1) var(--ease-out), background var(--t2) var(--ease-out);
 }
 
 .control:focus-within {
@@ -369,7 +380,7 @@ textarea.input {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: transform var(--t1) var(--ease-out), background var(--t2) var(--ease-out), box-shadow var(--t2) var(--ease-out), opacity var(--t2);
+  transition: transform var(--t1) var(--ease-out), background var(--t2) var(--ease-out), box-shadow var(--t1) var(--ease-out), opacity var(--t2);
 }
 
 .btn:active:not(:disabled) { transform: scale(.97); }
@@ -600,7 +611,7 @@ textarea.input {
   border-radius: 12px;
   background: var(--fill);
   color: var(--ink-2);
-  transition: box-shadow var(--t2) var(--ease-out), background var(--t2) var(--ease-out);
+  transition: box-shadow var(--t1) var(--ease-out), background var(--t2) var(--ease-out);
 }
 .search:focus-within { background: var(--surface); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 38%, transparent); }
 .search input {
@@ -659,7 +670,7 @@ textarea.input {
   border-radius: 22px;
   background: var(--fill);
   overflow: hidden;
-  transition: box-shadow var(--t3) var(--ease-out), transform var(--t2) var(--ease-spring);
+  transition: box-shadow var(--t4) var(--ease-out), transform var(--t2) var(--ease-spring);
 }
 .thread-item:has(summary:active) { transform: scale(.985); }
 .thread-item:has(.thread[open]) { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 12px 32px -16px rgb(0 0 0 / .25); }
@@ -747,7 +758,9 @@ textarea.input {
 /* A thread that arrived open with the page is already in place; one that arrives with filter or search results
    (#results.swapped) plays the same message rise as opening it by hand */
 #results:not(.swapped) .is-initial .chat-msg { animation: none; }
-@starting-style { #results:not(.swapped) .is-initial .chat { opacity: 1; transform: none; } }
+/* The message sheet itself never fades in on a thread that arrives open: in filter/search results that would flash
+   an empty card (the old sheet is gone, the new one transparent) under the morph. Only the messages rise. */
+@starting-style { .thread.is-initial[open] .chat { opacity: 1; transform: none; } }
 
 .chat-msg { display: grid; justify-items: end; gap: 4px; }
 
@@ -893,15 +906,24 @@ textarea.input {
 :root.vt-list::view-transition-new(root) { animation: none; }
 :root.vt-list .thread-item { view-transition-name: var(--vt); view-transition-class: row; }
 :root.vt-list .thread-item:has(.thread[open]) { view-transition-class: row open; }
+:root.vt-list .thread-item.shrinking:has(.thread[open]) { view-transition-class: row open shrink; }
+:root.vt-list #results .thread-item.solo { view-transition-class: row solo; }
+:root.vt-list #results .thread-item.vt-off { view-transition-name: none; } /* off screen (history.html) */
 :root.vt-list #results .empty { view-transition-name: list-empty; view-transition-class: row; }
 ::view-transition-group(*.row) { animation-duration: 600ms; animation-timing-function: var(--spring); overflow: clip; border-radius: 22px; } /* the row's picture is cut to its growing box, like the real card */
 /* The clip cuts off an open card's own shadow, so its box wears the same shadow while it moves */
-::view-transition-group(*.open) { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 12px 32px -16px rgb(0 0 0 / .25); }
+/* A row getting shorter takes its new size at once, with its own shadow: shrinking the box would leave the shadow
+   trailing below content that is already shorter */
+::view-transition-group(*.open.shrink) { overflow: visible; animation-name: none; box-shadow: none; }
+/* A row leaving or arriving alone keeps the shadow in its own picture, so the shadow fades with it instead of
+   lingering after it (leaving) or showing before it (arriving). Its box never resizes, so nothing needs clipping. */
+::view-transition-group(*.solo) { overflow: visible; }
+::view-transition-group(*.open) { box-shadow: 0 1px 2px rgb(14 40 50 / .06), 0 18px 40px -16px rgb(14 50 60 / .38); } /* same as the open card */
 /* A row in both lists shows only its live new self while it glides: a crossfade from the old picture would
    hide its messages rising again (same messages, so old and new look alike and the rise disappears) */
 ::view-transition-old(*.row) { animation: none; opacity: 0; }
 ::view-transition-new(*.row) { animation: none; }
-::view-transition-new(*.row):only-child { animation: row-in 600ms var(--spring) both, appear 140ms linear both; }
+::view-transition-new(*.row):only-child { animation: row-in 600ms var(--spring) 120ms both, appear 160ms linear 120ms both; } /* after the card has mostly opened (history.html) */
 ::view-transition-old(*.row):only-child { animation: row-out 160ms var(--ease-in) both; opacity: 1; } /* history.html delays the card's shrink by this */
 @keyframes row-in { from { transform: translateY(-10px); } } /* like a table insert: slides down from the row above */
 @keyframes row-out { to { opacity: 0; transform: scale(.96); } }
@@ -936,20 +958,27 @@ textarea.input {
   --aurora-2: rgb(40 80 150 / .34);
   --aurora-3: rgb(127 240 214 / .12);
 }
-body {
+/* The aurora sits on its own fixed layer: scrolling moves the page over it without repainting it
+   (background-attachment: fixed repaints the whole viewport on every scroll frame) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(60vmax 45vmax at 0% -10%, var(--aurora-1), transparent 60%),
     radial-gradient(55vmax 40vmax at 100% 0%, var(--aurora-2), transparent 60%),
     radial-gradient(40vmax 30vmax at 50% 110%, var(--aurora-3), transparent 65%),
     var(--bg);
-  background-attachment: fixed;
 }
+/* Cards are translucent over the aurora but not blurred: only a smooth gradient sits behind them, so a backdrop
+   blur would look the same and cost a full re-blur every frame the card grows, shrinks or moves */
 .panel, .sent-dialog {
   background: var(--glass);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
   box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-line), var(--shadow);
 }
+.sent-dialog { -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); } /* the page is behind it */
 .sent-dialog { background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-line), 0 40px 90px -24px rgb(0 0 0 / .45); }
 .panel-title { letter-spacing: -.028em; }
 .brand { letter-spacing: -.02em; }
@@ -961,15 +990,24 @@ body {
 }
 @media (hover: hover) { .btn-primary:hover:not(:disabled) { filter: brightness(1.08) saturate(1.05); } }
 .segmented {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+  background: color-mix(in srgb, var(--ink) 8%, var(--glass)); /* tinted track, so the white pill stands out on it */
   box-shadow: inset 0 0 0 1px var(--glass-line);
 }
 .control { box-shadow: inset 0 0 0 1px var(--glass-line); }
 .control:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
-.thread-item { box-shadow: inset 0 0 0 1px var(--glass-line); }
-.thread-item:has(.thread[open]) { box-shadow: inset 0 0 0 1px var(--glass-line), 0 1px 2px rgb(0 0 0 / .04), 0 16px 40px -18px rgb(14 50 60 / .35); }
+.thread-item { background: color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: inset 0 0 0 1px var(--glass-line); } /* tinted, so rows separate from the glass card */
+.chat-msg:not(.is-failed) .chat-bubble { background: var(--brand-grad); color: #fff; }
+.thread-item:has(.thread[open]) { box-shadow: inset 0 0 0 1px var(--glass-line), 0 1px 2px rgb(14 40 50 / .06), 0 18px 40px -16px rgb(14 50 60 / .38); }
+
+/* Receipt in one line: To, Time and Length share a row (the number gets the most room), shrinking to fit a phone */
+.receipt { flex-wrap: nowrap; gap: 6px; }
+.receipt div { flex: 1 1 auto; min-width: 0; padding: 8px 12px; }
+.receipt dd { font-size: clamp(.6875rem, 3.4vw, .875rem); overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) {
+  .sent-dialog { padding: 24px 18px; }
+  .receipt div { padding: 7px 8px; }
+}
+@media (max-width: 340px) { .receipt { flex-wrap: wrap; } } /* the smallest phones: wrap rather than cut the number */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

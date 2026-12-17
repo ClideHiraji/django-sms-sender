@@ -144,12 +144,42 @@
           if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             root.classList.add("vt-list");
             var panel = document.querySelector(".panel"), from = panel.offsetHeight;
+            // Rows are keyed by their --vt style. Note heights now, to spot rows that get shorter (an open thread
+            // losing messages), and mark rows that leave or arrive alone ("solo"): only rows in both lists morph.
+            var key = function (li) { return li.getAttribute("style"); };
+            // Rows outside the screen skip the morph: nobody sees them move, and each named row costs snapshot time
+            var off = function (li) { var r = li.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight; };
+            var before = {}, after = {};
+            doc.querySelectorAll("#results .thread-item").forEach(function (li) { after[key(li)] = true; });
+            // Measure every row first, then set classes: mixing the two forces a fresh layout per row
+            var rows = Array.from(document.querySelectorAll("#results .thread-item"));
+            var gone = rows.map(off);
+            rows.forEach(function (li) { before[key(li)] = li.offsetHeight; });
+            rows.forEach(function (li, i) {
+              li.classList.toggle("solo", !after[key(li)]);
+              li.classList.toggle("vt-off", gone[i]);
+            });
+            var leaving = !!document.querySelector("#results .thread-item.solo, #results .empty");
             document.startViewTransition(function () {
               swap();
+              var rows = Array.from(document.querySelectorAll("#results .thread-item"));
+              var sizes = rows.map(function (li) { return [li.offsetHeight, off(li)]; });
+              rows.forEach(function (li, i) {
+                li.classList.toggle("shrinking", before[key(li)] > sizes[i][0]);
+                li.classList.toggle("solo", !(key(li) in before));
+                li.classList.toggle("vt-off", sizes[i][1]);
+              });
               // The card stays live and grows or shrinks on the rows' own spring, so a row never pokes out of it
               var to = panel.offsetHeight;
-              // Shrinking waits for dropped rows to finish fading (160ms in CSS), so they never hang below the card
-              if (to !== from) panel.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 600, delay: to < from ? 160 : 0, fill: "backwards", easing: getComputedStyle(root).getPropertyValue("--spring") });
+              // A shrinking card closes quickly, so its old bottom edge and shadow never linger below the rows (which
+              // are already at their new size); it waits only for dropped rows to fade (160ms in CSS).
+              // Rows arriving into a growing card wait 120ms (CSS) while the card opens quickly, so they land inside it.
+              var arriving = document.querySelector("#results .thread-item.solo, #results .empty");
+              var quick = to < from || arriving;
+              if (to !== from) panel.animate([{ height: from + "px" }, { height: to + "px" }], {
+                duration: quick ? 280 : 600, delay: to < from && leaving ? 160 : 0, fill: "backwards",
+                easing: getComputedStyle(root).getPropertyValue(quick ? "--ease-out" : "--spring"),
+              });
             }).finished.finally(function () { root.classList.remove("vt-list"); });
           } else {
             swap();

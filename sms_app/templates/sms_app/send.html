@@ -95,7 +95,7 @@
     <dl class="receipt">
       <div><dt>To</dt><dd>{{ sent.display_recipient }}</dd></div>
       <div><dt>Time</dt><dd><time datetime="{{ sent.created_at|date:'c' }}">{{ sent.created_at|date:"g:i A" }}</time></dd></div>
-      <div><dt>Length</dt><dd>{{ sent.message|length }} character{{ sent.message|length|pluralize }}</dd></div>
+      <div><dt>Length</dt><dd>{{ sent.message|length }} char{{ sent.message|length|pluralize }}</dd></div>
     </dl>
 
     <p class="bubble">{{ sent.message }}</p>

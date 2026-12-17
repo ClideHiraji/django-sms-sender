@@ -54,9 +54,7 @@
     })();
   </script>
   <title>{% block title %}Padala{% endblock %} · Padala</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=optional" rel="stylesheet">
+  <link rel="preload" href="{% static 'sms_app/inter-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="{% static 'sms_app/logo.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'sms_app/app.css' %}">
 </head>
